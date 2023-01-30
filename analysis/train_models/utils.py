@@ -16,9 +16,8 @@ import random
 # ====================================================================================================================
 class fasta:
 	"""
-	Class for reading and operating on FASTA files
+	Class for performing operations on FASTA files
 	"""
-	
 	def __init__(self, fasta_file_path):
 		self.fasta_file_path = fasta_file_path
 		self.fasta_names = []
@@ -27,18 +26,37 @@ class fasta:
 		self.alphabet = "ACGT"
 	
 	def read_fasta_file(self, fasta_file_path):
+		"""Read FASTA file into object"""
 		self.fasta_names = []
 		self.fasta_seqs = []
 		with open(fasta_file_path) as handle:
 			for values in SeqIO.FastaIO.SimpleFastaParser(handle):
-				self.fasta_names.append(values[0])
-				self.fasta_seqs.append(values[1].upper())
+				if 'N' not in values[1].upper():
+					self.fasta_names.append(values[0])
+					self.fasta_seqs.append(values[1].upper())
+					
+	def one_hot_encode(self, standardize=None):
+		"""One-hot encodes all the sequences"""
+		one_hot_data = []
+		for seq in self.fasta_seqs:
+			seq_length = len(seq)
+			if (standardize is not None): 
+				seq_length = int(standardize)
+			one_hot_seq = np.zeros((seq_length,len(self.alphabet)))
+			seq_length = min(seq_length,len(seq))
+			
+			for b in range(0, len(self.alphabet)):
+				index = [j for j in range(0,seq_length) if seq[j] == self.alphabet[b]]
+				one_hot_seq[index,b] = 1
+			one_hot_data.append(one_hot_seq)
+		one_hot_data = np.array(one_hot_data)
+		return one_hot_data
 				
 	def one_hot_encode_batch(self, indices, standardize=None):
+		"""One-hot encodes a batch of sequences"""
 		seqs = []
 		for ii in indices:
 			seq = self.fasta_seqs[ii]
-			seq = self.augment_data(seq)
 			seqs.append(seq)
 			
 		one_hot_data = []
@@ -57,10 +75,8 @@ class fasta:
 		return one_hot_data
 
 	def augment_data(self, seq):
-		k = random.randint(0, 1)
-		if k == 0:
-			return reverse_complement(seq)
-		return seq
+		"""Performs reverse complement on sequences"""
+		return seq if random.randint(0, 1) == 0 else reverse_complement(seq)
 
 # ====================================================================================================================
 # Utility functions
