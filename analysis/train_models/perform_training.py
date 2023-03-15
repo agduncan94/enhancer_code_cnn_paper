@@ -14,12 +14,14 @@ import models
 # Arguments
 # ====================================================================================================================
 model_type = sys.argv[1]
-model_name = sys.argv[2]
+replicate = sys.argv[2]
 
 # ====================================================================================================================
 # Main code
 # ====================================================================================================================
 if model_type == "deepstarr":
-	models.train_deepstarr(model_name)
+	models.train_deepstarr(replicate, model_type)
 elif model_type == "explainn":
-	models.train_explainn(model_name)
+	models.train_explainn(replicate, model_type)
+elif model_type == "simple_model":
+	models.train_simple_model(replicate, model_type)

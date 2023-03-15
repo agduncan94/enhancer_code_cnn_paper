@@ -31,6 +31,7 @@ import utils
 tf.debugging.set_log_device_placement(False)
 file_folder = "../process_data/output/"
 output_folder = "./output/"
+correlation_file_path = output_folder + 'model_correlation.tsv'
 batch_size = 128
 
 # ====================================================================================================================
@@ -63,6 +64,9 @@ def data_gen(fasta_file, activity_file, batch_size, shuffle_epoch_end=True, orde
 	Activity = pd.read_table(activity_file)
 	activity_2il_array = Activity['log2foldchange_2il']
 	activity_sl_array = Activity['log2foldchange_sl']
+	
+	# Get indicies of FASTA seqs with N's
+	# Filter from FASTA names, FASTA seqs, and activity
 	
 	n_data = len(fasta_obj.fasta_names)
 	
@@ -122,16 +126,15 @@ params = {'epochs': 100,
 	          'dense_neurons2': 256,
 	          'pad':'same'}
 
-def DeepSTARR(params=params):
+def DeepSTARR():
     """
-	DeepSTARR architecture
+	DeepSTARR architecture from de Almeida et al, 2022
     """
     lr = params['lr']
     dropout_prob = params['dropout_prob']
     n_conv_layer = params['n_conv_layer']
     n_add_layer = params['n_add_layer']
     
-    # body
     input = kl.Input(shape=(700, 4))
     x = kl.Conv1D(params['num_filters'], kernel_size=params['kernel_size1'],
                   padding=params['pad'],
@@ -174,7 +177,7 @@ def DeepSTARR(params=params):
 
 def ExplaiNN():
     """
-    ExplaiNN architecture from Novakosky et al
+    ExplaiNN architecture from Novakosky et al, 2022
     """
     input = kl.Input(shape=(700, 4))
 	
@@ -218,16 +221,65 @@ def ExplaiNN():
 
     return model
 
+def SimpleModel():
+    """
+    Simple architecture 
+    """
+    lr = 0.002
+	
+    input = kl.Input(shape=(700, 4))
+	
+	# Convolutional layer
+    x = kl.Conv1D(128, kernel_size=19,
+                  padding=params['pad'],
+                  name='Conv1D')(input)
+    x = BatchNormalization()(x)
+    x = Activation('exponential')(x)
+    x = MaxPooling1D(10)(x) # try 10, peter did 24
+    
+    x = Flatten()(x)
+    
+    # First dense layer
+    x = kl.Dense(128, name='Dense_a')(x)
+    x = BatchNormalization()(x)
+    x = Activation('relu')(x)
+    x = Dropout(0.3)(x)
+	
+    # Second dense layer
+    x = kl.Dense(128, name='Dense_b')(x)
+    x = BatchNormalization()(x)
+    x = Activation('relu')(x)
+    x = Dropout(0.3)(x)
+	
+    bottleneck = x
+    
+    # heads per task (2iL and SL enhancer activities)
+    tasks = ['2iL', 'SL']
+    outputs = []
+    for task in tasks:
+        outputs.append(kl.Dense(1, activation='linear', name=str('Dense_' + task))(bottleneck))
+
+    model = keras.models.Model([input], outputs)
+    model.compile(keras.optimizers.Adam(learning_rate=lr),
+                  loss=['mse', 'mse'],
+                  loss_weights=[1, 1],
+                  metrics=[Spearman, Pearson])
+
+    return model
+
 # ====================================================================================================================
 # Train models
 # ====================================================================================================================
-def train(model, model_name):
+def train(model, model_type, replicate):
 	# Parameters
 	epochs = 100
 	early_stop = 10
 	
+	# Create a unique identifier
+	model_id = model_type + "_rep" + str(replicate)
+	
 	# Create folder for output
-	model_output_folder = output_folder + model_name + "/"
+	model_output_folder = output_folder + model_id + "/"
 	os.makedirs(model_output_folder, exist_ok=True)
 	
 	# Determine the number of sequences in training and validation (For generator)
@@ -249,57 +301,46 @@ def train(model, model_name):
                                              History()])
 	
 	# Save the model and history
-	model_json = model.to_json()
-	with open(model_output_folder + 'Model_' + model_name + '.json', "w") as json_file:
-	    json_file.write(model_json)
-		
-	model.save_weights(model_output_folder + 'Model_' + model_name + '.h5')
-	
-	with open(model_output_folder + 'Model_' + model_name + '_history', 'wb') as file_pi:
-	    pickle.dump(history.history, file_pi)
-    
-	print(history)
-	
+	save_model(model_id, model, history, model_output_folder)
+
 	# Save plots for performance and loss
-	plot_scatterplot(history, 'Dense_2iL_Spearman', 'val_Dense_2iL_Spearman', 'SCC', 'epoch', 'Model performance 2iL (Spearman)', model_output_folder + 'Model_' + model_name + '_2iL_spearman.png')
-	plot_scatterplot(history, 'Dense_SL_Spearman', 'val_Dense_SL_Spearman', 'SCC', 'epoch', 'Model performance SL (Spearman)', model_output_folder + 'Model_' + model_name + '_SL_spearman.png')
+	plot_scatterplot(history, 'Dense_2iL_Spearman', 'val_Dense_2iL_Spearman', 'SCC', 'epoch', 'Model performance 2iL (Spearman)', model_output_folder + 'Model_' + model_id + '_2iL_spearman.png')
+	plot_scatterplot(history, 'Dense_SL_Spearman', 'val_Dense_SL_Spearman', 'SCC', 'epoch', 'Model performance SL (Spearman)', model_output_folder + 'Model_' + model_id + '_SL_spearman.png')
 	
-	plot_scatterplot(history, 'Dense_2iL_Pearson', 'val_Dense_2iL_Pearson', 'PCC', 'epoch', 'Model performance 2iL (Pearson)', model_output_folder + 'Model_' + model_name + '_2iL_pearson.png')
-	plot_scatterplot(history, 'Dense_SL_Pearson', 'val_Dense_SL_Pearson', 'PCC', 'epoch', 'Model performance SL (Pearson)', model_output_folder + 'Model_' + model_name + '_SL_pearson.png')
+	plot_scatterplot(history, 'Dense_2iL_Pearson', 'val_Dense_2iL_Pearson', 'PCC', 'epoch', 'Model performance 2iL (Pearson)', model_output_folder + 'Model_' + model_id + '_2iL_pearson.png')
+	plot_scatterplot(history, 'Dense_SL_Pearson', 'val_Dense_SL_Pearson', 'PCC', 'epoch', 'Model performance SL (Pearson)', model_output_folder + 'Model_' + model_id + '_SL_pearson.png')
 
-	plot_scatterplot(history, 'Dense_2iL_loss', 'val_Dense_2iL_loss', 'loss', 'epoch', 'Model loss 2iL', model_output_folder + 'Model_' + model_name + '_2iL_loss.png')		
-	plot_scatterplot(history, 'Dense_SL_loss', 'val_Dense_SL_loss', 'loss', 'epoch', 'Model loss SL', model_output_folder + 'Model_' + model_name + '_SL_loss.png')
-	
+	plot_scatterplot(history, 'Dense_2iL_loss', 'val_Dense_2iL_loss', 'loss', 'epoch', 'Model loss 2iL', model_output_folder + 'Model_' + model_id + '_2iL_loss.png')		
+	plot_scatterplot(history, 'Dense_SL_loss', 'val_Dense_SL_loss', 'loss', 'epoch', 'Model loss SL', model_output_folder + 'Model_' + model_id + '_SL_loss.png')
+
 	# Create correlation plots
-	test_correlation_2il, test_correlation_sl = plot_prediction_vs_actual(model, file_folder + "Sequences_Test.fa", file_folder + "Sequences_activity_Test.txt", model_output_folder + 'Model_' + model_name + "_Test", num_samples_test)
-	val_correlation_2il, val_correlation_sl = plot_prediction_vs_actual(model, file_folder + "Sequences_Val.fa", file_folder + "Sequences_activity_Val.txt", model_output_folder + 'Model_' + model_name + "_Val", num_samples_val)
-	train_correlation_2il, train_correlation_sl = plot_prediction_vs_actual(model, file_folder + "Sequences_Train.fa", file_folder + "Sequences_activity_Train.txt", model_output_folder + 'Model_' + model_name + "_Train", num_samples_train)
-
-	# Save the correlation data to a TSV
-	correlation_file_path = output_folder + 'model_correlation.tsv'
-	if os.path.isfile(correlation_file_path):
-		f = open(correlation_file_path, "a")
-		f.write(model_name + "\t" + str(train_correlation_2il) + "\t" + str(train_correlation_sl) + "\t" + str(val_correlation_2il) + "\t" + str(val_correlation_sl) + "\t" + str(test_correlation_2il) + "\t" + str(test_correlation_sl) + "\t\n")
-		f.close()
-	else:
-		f = open(correlation_file_path, "w")
-		f.write("name\tpcc_train_2il\tpcc_train_sl\tpcc_val_2il\tpcc_val_sl\tpcc_test_2il\tpcc_test_sl\n")
-		f.write(model_name + "\t" + str(train_correlation_2il) + "\t" + str(train_correlation_sl) + "\t" + str(val_correlation_2il) + "\t" + str(val_correlation_sl) + "\t" + str(test_correlation_2il) + "\t" + str(test_correlation_sl) + "\t\n")
-		f.close()
+	val_correlation_2il, val_correlation_sl = plot_prediction_vs_actual(model, file_folder + "Sequences_Val.fa", file_folder + "Sequences_activity_Val.txt", model_output_folder + 'Model_' + model_id + "_Val", num_samples_val)
+	train_correlation_2il, train_correlation_sl = plot_prediction_vs_actual(model, file_folder + "Sequences_Train.fa", file_folder + "Sequences_activity_Train.txt", model_output_folder + 'Model_' + model_id + "_Train", num_samples_train)
+	test_correlation_2il, test_correlation_sl = plot_prediction_vs_actual(model, file_folder + "Sequences_Test.fa", file_folder + "Sequences_activity_Test.txt", model_output_folder + 'Model_' + model_id + "_Test", num_samples_test)
 	
-def train_deepstarr(model_name="DeepSTARR"):
-	model = DeepSTARR()
-	train(model, model_name)
+	# Save correlation information to file
+	epochs_total = len(history.history['val_Dense_2iL_Pearson'])
+	write_to_file(model_id + "\t" + model_type + "\t" + str(replicate) + "\t" + str(history.history['Dense_2iL_Pearson'][epochs_total-1]) + "\t" + str(history.history['Dense_SL_Pearson'][epochs_total-1]) + "\t" + str(history.history['val_Dense_2iL_Pearson'][epochs_total-1]) + "\t" + str(history.history['val_Dense_SL_Pearson'][epochs_total-1]) + "\t" + str(test_correlation_2il) + "\t" + str(test_correlation_sl) + "\n")
 
-def train_explainn(model_name="ExplaiNN"):
+def train_deepstarr(replicate, model_type="DeepSTARR"):
+	model = DeepSTARR()
+	train(model, model_type, replicate)
+
+def train_explainn(replicate, model_type="ExplaiNN"):
 	model = ExplaiNN()
-	train(model, model_name)
+	train(model, model_type, replicate)
+	
+def train_simple_model(replicate, model_type="SimpleModel"):
+	model = SimpleModel()
+	train(model, model_type, replicate)
 	
 # ====================================================================================================================
 # Plot model performance
 # ====================================================================================================================
 def plot_prediction_vs_actual(model, fasta_file, activity_file, output_file_prefix, num_samples):
-	# Load the activity data
+	"""Plot the predicted activity against the actual activity"""
+	
+	# Load the activity data using a generator
 	Y_0 = np.array([])
 	Y_1 = np.array([])
 	
@@ -348,6 +389,7 @@ def plot_prediction_vs_actual(model, fasta_file, activity_file, output_file_pref
 	return correlation_2il, correlation_sl
 	
 def plot_scatterplot(history, a, b, x, y, title, filename):
+	"""Plots a scatterplot for the two lists of values"""
 	plt.plot(history.history[a])
 	plt.plot(history.history[b])
 	plt.title(title)
@@ -356,4 +398,29 @@ def plot_scatterplot(history, a, b, x, y, title, filename):
 	plt.legend(['train', 'val'], loc='upper left')
 	plt.savefig(filename)
 	plt.clf()
-	 
+
+# ====================================================================================================================
+# Helpers
+# ====================================================================================================================
+def write_to_file(line):
+	"""Writes correlation of a model to the correlation file"""
+	if os.path.isfile(correlation_file_path):
+		f = open(correlation_file_path, "a")
+		f.write(line)
+		f.close()
+	else:
+		f = open(correlation_file_path, "w")
+		f.write("name\ttype\treplicate\tpcc_train_2il\tpcc_train_sl\tpcc_val_2il\tpcc_val_sl\tpcc_test_2il\tpcc_test_sl\n")
+		f.write(line)
+		f.close()
+
+def save_model(model_name, model, history, model_output_folder):
+	"""Saves the Keras model to file"""
+	model_json = model.to_json()
+	with open(model_output_folder + 'Model_' + model_name + '.json', "w") as json_file:
+	    json_file.write(model_json)
+		
+	model.save_weights(model_output_folder + 'Model_' + model_name + '.h5')
+	
+	with open(model_output_folder + 'Model_' + model_name + '_history', 'wb') as file_pi:
+	    pickle.dump(history.history, file_pi)

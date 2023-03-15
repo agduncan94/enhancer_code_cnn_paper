@@ -31,9 +31,8 @@ class fasta:
 		self.fasta_seqs = []
 		with open(fasta_file_path) as handle:
 			for values in SeqIO.FastaIO.SimpleFastaParser(handle):
-				if 'N' not in values[1].upper():
-					self.fasta_names.append(values[0])
-					self.fasta_seqs.append(values[1].upper())
+				self.fasta_names.append(values[0])
+				self.fasta_seqs.append(values[1].upper())
 					
 	def one_hot_encode(self, standardize=None):
 		"""One-hot encodes all the sequences"""
