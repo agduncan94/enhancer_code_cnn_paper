@@ -6,10 +6,12 @@
 # Run each model on the same STARR-seq data. Three replicates per model.
 # ####################################################################################################################
 
-num_replicates=1
-declare -a models=('deepstarr' 'explainn' 'simple_model')
+#num_replicates=3
+#declare -a models=('deepstarr' 'explainn' 'motif_db_deepstarr' 'motif_learned_deepstarr' 'motif_db_linear_model' 'motif_learned_linear_model')
 
-declare -a models=('deepstarr')
+num_replicates=3
+declare -a models=('motif_db_deepstarr' 'motif_learned_deepstarr' 'motif_db_linear_model' 'motif_learned_linear_model')
+
 for m in "${models[@]}"
 do
 	for i in $(seq 1 $num_replicates)

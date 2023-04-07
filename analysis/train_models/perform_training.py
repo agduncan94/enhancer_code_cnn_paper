@@ -23,5 +23,11 @@ if model_type == "deepstarr":
 	models.train_deepstarr(replicate, model_type)
 elif model_type == "explainn":
 	models.train_explainn(replicate, model_type)
-elif model_type == "simple_model":
-	models.train_simple_model(replicate, model_type)
+elif model_type == "motif_db_deepstarr":
+	models.train_motif_db_deepstarr(replicate, model_type)
+elif model_type == "motif_learned_deepstarr":
+	models.train_motif_learned_deepstarr(replicate, model_type)
+elif model_type == "motif_db_linear_model":
+	models.train_motif_db_linear_model(replicate, model_type)
+elif model_type == "motif_learned_linear_model":
+	models.train_motif_learned_linear_model(replicate, model_type)

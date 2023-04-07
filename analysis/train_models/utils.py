@@ -7,7 +7,7 @@
 # ====================================================================================================================
 # Imports
 # ====================================================================================================================
-from Bio import SeqIO
+from Bio import SeqIO, motifs
 import numpy as np
 import random
 
@@ -92,3 +92,23 @@ def count_lines_in_file(file_path):
 	Counts the number of lines in a file
 	"""
 	return sum(1 for line in open(file_path))
+
+class motif_db:
+	"""Class for PWM files"""
+	
+	def __init__(self, pfm_file_path):
+		self.pfm_file_path = pfm_file_path
+		self.motif_db = {}
+		self.read_pfm_db(self.pfm_file_path)
+		
+	def read_pfm_db(self, pfm_file_path):
+	    self.motif_db = {}
+	    fh = open(pfm_file_path)
+	    for m in motifs.parse(fh, "jaspar"):
+	        self.motif_db[m.matrix_id] = m
+	
+
+def convert_pwms_to_filter(motif):
+	pwm = motif.counts.normalize(1).log_odds()
+	pwm_np = np.array([pwm['A'], pwm['C'], pwm['G'], pwm['T']])
+	return pwm_np.T

@@ -14,24 +14,27 @@ import random
 import matplotlib.pyplot as plt
 from random import randrange, randint
 import seaborn as sns
+import os
+from scipy import stats
 
 # ====================================================================================================================
 # Global settings and parameters
 # ====================================================================================================================
 output_folder = "./output/"
 motif_db_path = "./input/jaspar.2022.core.vertebrate.consensus.sequences.tsv"
+#motif_db_path = "./input/sample.motifs.tsv"
 background_sequence_path = "./output/fastas/background.sequence.fa"
 fasta_path = "./output/fastas/"
-model_path_prefix = "../train_models/output/Model_deepstarr_1"
-num_sequences_per_motif = 5
+image_path = "./output/figures/"
+#model_path_prefix = "../train_models/output/Model_deepstarr_1"
+model_path_prefix = "/home/andrew/Documents/research/phd_research/deep_learning/mesc_700bp_deepstarr/build_model/deepstarr_default_params_700bp_attempt_1/model_output/Model_DeepSTARR"
+num_sequences_per_motif = 500
 alphabet = "ACGT"
 
-# Load keras model
-from keras.models import model_from_json
-keras_model_weights = model_path_prefix + '.h5'
-keras_model_json = model_path_prefix + '.json'
-keras_model = model_from_json(open(keras_model_json).read())
-keras_model.load_weights(keras_model_weights)
+# Create folders
+os.makedirs(output_folder, exist_ok=True)
+os.makedirs(fasta_path, exist_ok=True)
+os.makedirs(image_path, exist_ok=True)
 
 # ====================================================================================================================
 # Helper functions
@@ -112,18 +115,19 @@ def create_sequences_with_motif(motif_id, consensus):
     # Predict with model
     return predict_activity(motif_sequences), predict_activity(scrambled_motif_sequences)
 
-def plot_motif_activity(motif_id, consensus, Y_pred_motifs, Y_pred_scrambled, Y_pred_background):
-	combined_pred_col = np.array([Y_pred_motifs, Y_pred_scrambled, Y_pred_background]).flatten()
-	combined_type_col = np.array([['actual'] * len(Y_pred_motifs), ['control'] * len(Y_pred_scrambled), ['background'] * len(Y_pred_background)]).flatten()
-	activity_df = pd.DataFrame(np.array(combined_pred_col, combined_type_col), columns=['Y_pred', 'Type'])
+def plot_motif_activity(motif_id, motif_name, consensus, Y_pred_motifs, Y_pred_scrambled, Y_pred_background):
+	"""Plot the predicted activity for the three sets of sequences"""
+	combined_pred_col = np.array([Y_pred_motifs[0], Y_pred_scrambled[0], Y_pred_background[0]]).flatten()
+	combined_type_col = np.array([['actual'] * num_sequences_per_motif, ['control'] * num_sequences_per_motif, ['background'] * num_sequences_per_motif]).flatten()
+	activity_df = pd.DataFrame({'Y_pred': combined_pred_col, 'Type': combined_type_col})
+	
 	my_pal = {"actual": "#b2df8a", "control": "#1f78b4", "background":"#a6cee3"}
-	ax = sns.boxplot(x='type', y='Predictions_2iL', data=activity_df, palette=my_pal)
-	ax.set_title(motif_df[motif_id])
+	ax = sns.boxplot(x='Type', y='Y_pred', data=activity_df, palette=my_pal)
+	ax.set_title(motif_name)
 	ax.set_xlabel('Type')
 	ax.set_ylabel('Predicted enhancer activity')
-	plt.savefig(output_folder + '/' + motif_id + "_" + motif_df[motif_id].replace('::', '-') + ".png", format='png')
+	plt.savefig(image_path + '/' + motif_id + "_" + motif_name.replace('::', '-') + ".png", format='png')
 	plt.clf()
-	# TODO: Add significance
 
 def insert_tfbs_into_sequence_at_pos(seq, consensus, pos):
 	"""Inserts a consensus sequence into a sequence at a given position"""
@@ -148,28 +152,43 @@ def cohen_d(x,y):
 # Main code
 # ====================================================================================================================
 
+# Load keras model
+from keras.models import model_from_json
+keras_model = model_from_json(open(model_path_prefix + '.json').read())
+keras_model.load_weights(model_path_prefix + '.h5')
+
 # Create background sequences to insert motifs into
 pred_background_activity = create_background_sequences()
+print(stats.shapiro(pred_background_activity).pvalue)
 
 # Load the motif database for JASPAR CORE 2022 Vertebrates
 motif_df = pd.read_csv(motif_db_path, sep = '\t')
 
 # Columns for Cohen's D file
 name_col = []
+id_col = []
 motif_vs_background_col = []
 scrambled_motif_vs_background_col = []
+motif_vs_background_pval_col = []
+scrambled_motif_vs_background_pval_col = []
+motif_vs_background_adj_pval_col = []
+scrambled_motif_vs_background_adj_pval_col = []
 
 # Perform importance analysis on each motif from the database
 for index, row in motif_df.iterrows():
     motif_id = row['motif_id']
+    motif_name = row['name']
     consensus = row['consensus']
     print(motif_id)
 	
+    name_col.append(motif_name)
+    id_col.append(motif_id)
+	
 	# Create sequences by inserting the consensus motif (and scrambled) into the background sequences
     pred_sequence_activity, pred_sequence_scrambled_activity = create_sequences_with_motif(motif_id, consensus)
-	
+
 	# Plot the predicted activity of the motif vs scrambled vs background
-    plot_motif_activity(motif_id, consensus, pred_sequence_activity, pred_sequence_scrambled_activity, pred_background_activity)
+    plot_motif_activity(motif_id, motif_name, consensus, pred_sequence_activity, pred_sequence_scrambled_activity, pred_background_activity)
 	
     # Measure effect size
     motif_vs_background_cd = cohen_d(pred_sequence_activity, pred_background_activity)
@@ -177,12 +196,54 @@ for index, row in motif_df.iterrows():
 	
     motif_vs_background_col.append(motif_vs_background_cd)
     scrambled_motif_vs_background_col.append(scrambled_motif_vs_background_cd)
+	
+	# Perform significance test
+    test_type = 'less'
+    if motif_vs_background_cd > 0:
+        test_type = 'greater'
+    else:
+        test_type = 'less'
+    #test_stat, pval = stats.ttest_ind(np.array(pred_sequence_activity).flatten(), np.array(pred_background_activity).flatten(), alternative=test_type)
+    test_stat, pval = stats.wilcoxon(np.array(pred_sequence_activity).flatten(), np.array(pred_background_activity).flatten(), alternative=test_type)
+    motif_vs_background_pval_col.append(pval)
+    motif_vs_background_adj_pval_col.append(pval * len(motif_df))
+	
+    test_type = 'less'
+    if scrambled_motif_vs_background_cd > 0:
+        test_type = 'greater'
+    else:
+        test_type = 'less'
 
+    #test_stat, pval = stats.ttest_ind(np.array(pred_sequence_scrambled_activity).flatten(), np.array(pred_background_activity).flatten(), alternative=test_type)
+    test_stat, pval = stats.wilcoxon(np.array(pred_sequence_scrambled_activity).flatten(), np.array(pred_background_activity).flatten(), alternative=test_type)
+    scrambled_motif_vs_background_pval_col.append(pval)
+    scrambled_motif_vs_background_adj_pval_col.append(pval * len(motif_df))
 
+#%%
 # Save effect size results to file
-motifs_cohen_d = pd.DataFrame(list(zip(name_col, motif_vs_background_col, scrambled_motif_vs_background_col)), columns = ['motif_id', 'motif_cd', 'control_cd'])
+motifs_cohen_d = pd.DataFrame(list(zip(id_col, name_col, motif_vs_background_col, scrambled_motif_vs_background_col, motif_vs_background_pval_col, motif_vs_background_adj_pval_col, scrambled_motif_vs_background_pval_col, scrambled_motif_vs_background_adj_pval_col)), columns = ['motif_id', 'name', 'motif_cd', 'control_cd', 'p_val_motif_vs_bg', 'adj_p_val_motif_vs_bg', 'p_val_control_vs_bg', 'adj_p_val_control_vs_bg'])
 motif_name_df = pd.read_csv(motif_db_path, sep = '\t')
 result = pd.merge(motif_name_df, motifs_cohen_d, how="inner", on=["motif_id", "motif_id"])
 result.to_csv(output_folder + '/' + 'jaspar.expressed.tfbs.effect.size.tsv', sep = '\t', index=False)
 
+#plt.scatter(x=result['motif_cd'],y=result['adj_p_val_motif_vs_bg'].apply(lambda x:-np.log10(x)),s=1)
 
+fig = plt.figure(figsize=(10, 10))
+plt.scatter(x=result['motif_cd'],y=result['adj_p_val_motif_vs_bg'].apply(lambda x:-np.log10(x)),s=1,label="Not significant")
+
+# highlight down- or up- regulated genes
+#down = result[(result['motif_cd'].apply(lambda x:np.log2(x))<=-1)&(result['adj_p_val_motif_vs_bg']<=0.01)&(result['adj_p_val_control_vs_bg']>0.01)]
+#up = result[(result['motif_cd'].apply(lambda x:np.log2(x))>=1)&(result['adj_p_val_motif_vs_bg']<=0.01)&(result['adj_p_val_control_vs_bg']>0.01)]
+
+down = result[(result['motif_cd']<=0)&(result['adj_p_val_motif_vs_bg']<=0.01)&(result['adj_p_val_control_vs_bg']>0.01)]
+up = result[(result['motif_cd']>=0)&(result['adj_p_val_motif_vs_bg']<=0.01)&(result['adj_p_val_control_vs_bg']>0.01)]
+
+plt.scatter(x=down['motif_cd'],y=down['adj_p_val_motif_vs_bg'].apply(lambda x:-np.log10(x)),s=3,label="Repressors",color="blue")
+plt.scatter(x=up['motif_cd'],y=up['adj_p_val_motif_vs_bg'].apply(lambda x:-np.log10(x)),s=3,label="Activators",color="red")
+
+plt.xlabel("log2 fold change")
+plt.ylabel("-log10 p-value")
+#plt.axhline(2,color="grey",linestyle="--")
+plt.legend()
+
+plt.savefig('./volcano.png')
