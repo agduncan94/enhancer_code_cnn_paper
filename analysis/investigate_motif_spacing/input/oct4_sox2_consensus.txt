@@ -1,0 +1,2 @@
+motif_id	consensus	name
+MA0142.1	CTTTGTTATGCAAAT	Pou5f1::Sox2

@@ -1,0 +1,267 @@
+# ####################################################################################################################
+# identify_motif_spacing_patterns.py
+#
+# Given two sets of conensus sequences for motifs, identify spacing rules
+# ####################################################################################################################
+
+# ====================================================================================================================
+# Imports
+# ====================================================================================================================
+
+from keras.models import model_from_json
+from Bio import SeqIO
+import numpy as np
+import pandas as pd
+import random
+import matplotlib.pyplot as plt
+from random import randrange, randint
+import seaborn as sns
+import os
+from scipy import stats
+import itertools
+
+# ====================================================================================================================
+# Global settings and parameters
+# ====================================================================================================================
+output_folder = "./output/"
+motif_db_1_path = "./input/oct4_and_sox2_consensus.tsv"
+motif_db_2_path = "./input/jaspar.2022.vert.core.consensus.tsv"
+background_sequence_path = output_folder + "fastas/background.sequence.fa"
+fasta_path = output_folder + "fastas/"
+image_path = output_folder + "figures/"
+model_path_prefix = "/home/andrew/Documents/research/phd_research/deep_learning/mesc_700bp_deepstarr/build_model/deepstarr_default_params_700bp_attempt_1/model_output/Model_DeepSTARR"
+num_sequences_per_motif = 100
+sequence_length = 700
+alphabet = "ACGT"
+
+# Create folders
+os.makedirs(output_folder, exist_ok=True)
+os.makedirs(fasta_path, exist_ok=True)
+os.makedirs(image_path, exist_ok=True)
+
+# ====================================================================================================================
+# Helper functions
+# =================================================x===================================================================
+
+
+def one_hot_encode(seqs, standardize=None):
+    """One-hot encodes all the sequences"""
+    one_hot_data = []
+    for seq in seqs:
+        seq_length = len(seq)
+        if (standardize is not None):
+            seq_length = int(standardize)
+        one_hot_seq = np.zeros((seq_length, len(alphabet)))
+        seq_length = min(seq_length, len(seq))
+
+        for b in range(0, len(alphabet)):
+            index = [j for j in range(0, seq_length) if seq[j] == alphabet[b]]
+            one_hot_seq[index, b] = 1
+        one_hot_data.append(one_hot_seq)
+    one_hot_data = np.array(one_hot_data)
+    return one_hot_data
+
+
+def predict_activity(seqs):
+    """Predict the values of the given sequences"""
+    seqs_oh = one_hot_encode(seqs)
+    X = np.nan_to_num(seqs_oh)
+    X_reshaped = X.reshape((X.shape[0], X.shape[1], X.shape[2]))
+    Y_pred = keras_model.predict(X_reshaped)
+    return [2**item for item in Y_pred]
+
+
+def create_background_sequences():
+    """Create background sequences to insert motif consensus into and return predicted sequences"""
+    letters = ["A", "T", "C", "G"]
+
+    fasta_lines = []
+    sequences = []
+
+    for x in range(1, num_sequences_per_motif + 1):
+        seq_name = ">backbone_" + str(x)
+        seq = ""
+        for pos in range(1, sequence_length+1):
+            random_pos = randrange(4)
+            seq += letters[random_pos]
+        fasta_lines.append(seq_name)
+        fasta_lines.append(seq)
+        sequences.append(seq)
+
+    # Write to file
+    with open(background_sequence_path, 'w') as f:
+        for item in fasta_lines:
+            f.write("%s\n" % item)
+
+    # Predict with model
+    return predict_activity(sequences)
+
+
+def insert_tfbs_into_sequence_at_pos(seq, consensus, pos):
+    """Inserts a consensus sequence into a sequence at a given position"""
+    return seq[0:pos] + consensus + seq[pos + len(consensus):len(seq)]
+
+
+def insert_tfbs_into_center(seq, consensus):
+    """Function to insert a consensus sequence in the center of a larger sequence"""
+    pos = int(len(seq)/2 - len(consensus)/2)
+    return insert_tfbs_into_sequence_at_pos(seq, consensus, pos)
+
+
+def scramble_motif(seq):
+    """Scrambles the given motif consensus sequence"""
+    shuffled_motif_list = list(seq)
+    random.shuffle(shuffled_motif_list)
+    return ''.join(shuffled_motif_list)
+
+
+def create_sequences_with_motifs(motif_id_1, consensus_1, motif_id_2, consensus_2, pred_background):
+    """Create sequences with the motif consensus sequences and scrambled motifs inserted"""
+
+    pos_coop = []
+    pos_coop_sd = []
+
+    pos_coop_ctrl = []
+    pos_coop_sd_ctrl = []
+
+    max_pos = int(sequence_length/2) - \
+        int(len(motif_a_seq)/2) - int(len(motif_b_seq))
+
+    for position in range(max_pos):
+        cooperativity_ls = []
+        cooperativity_ls_ctrl = []
+
+        A_ls = []
+        B_ls = []
+        AB_ls = []
+
+        A_ls_ctrl = []
+        B_ls_ctrl = []
+        AB_ls_ctrl = []
+
+        fasta_sequences = SeqIO.parse(open(background_sequence_path), 'fasta')
+        for fasta in fasta_sequences:
+            sequence = str(fasta.seq)
+
+            # Determine side for motif B (0 left, 1 right)
+            side = randint(0, 1)
+
+            # Determine position to insert motif B
+            if (side == 0):
+                motif_b_insertion_location = int(
+                    int(sequence_length/2) - len(motif_a_seq)/2 - len(motif_b_seq)) - position
+            else:
+                motif_b_insertion_location = int(
+                    int(sequence_length/2) + len(motif_a_seq)/2) + position
+
+            # Create sequences with consensus sites A, B, and AB
+            sequence_motif_a_only = insert_tfbs_into_center(
+                sequence, motif_a_seq)
+            sequence_motif_b_only = insert_tfbs_into_sequence_at_pos(
+                sequence, motif_b_seq, motif_b_insertion_location)
+            sequence_both_motifs = insert_tfbs_into_sequence_at_pos(
+                sequence_motif_a_only, motif_b_seq, motif_b_insertion_location)
+
+            A_ls.append(sequence_motif_a_only)
+            B_ls.append(sequence_motif_b_only)
+            AB_ls.append(sequence_both_motifs)
+
+            # Create control sequences with consensus sites A, B, and AB
+            scrambled_motif = scramble_motif(motif_b_seq)
+            sequence_motif_b_only = insert_tfbs_into_sequence_at_pos(
+                sequence, scrambled_motif, motif_b_insertion_location)
+            sequence_both_motifs = insert_tfbs_into_sequence_at_pos(
+                sequence_motif_a_only, scrambled_motif, motif_b_insertion_location)
+
+            A_ls_ctrl.append(sequence_motif_a_only)
+            B_ls_ctrl.append(sequence_motif_b_only)
+            AB_ls_ctrl.append(sequence_both_motifs)
+
+        # Predict activity for generated sequences
+        A_pred = predict_activity(A_ls)[0]
+        B_pred = predict_activity(B_ls)[0]
+        AB_pred = predict_activity(AB_ls)[0]
+
+        A_pred_ctrl = predict_activity(A_ls_ctrl)[0]
+        B_pred_ctrl = predict_activity(B_ls_ctrl)[0]
+        AB_pred_ctrl = predict_activity(AB_ls_ctrl)[0]
+
+        # Get median co-operativity for the current position
+        for idx in range(0, num_sequences_per_motif):
+            A = A_pred[idx]
+            B = B_pred[idx]
+            AB = AB_pred[idx]
+            b = pred_background[idx]
+
+            cooperativity = AB / (A + B - b)
+            cooperativity_ls.append(cooperativity)
+
+            A = A_pred_ctrl[idx]
+            B = B_pred_ctrl[idx]
+            AB = AB_pred_ctrl[idx]
+            b = pred_background[idx]
+
+            cooperativity = AB / (A + B - b)
+            cooperativity_ls_ctrl.append(cooperativity)
+
+        pos_coop.append(np.median(cooperativity_ls))
+        pos_coop_sd.append(np.std(cooperativity_ls))
+
+        pos_coop_ctrl.append(np.median(cooperativity_ls_ctrl))
+        pos_coop_sd_ctrl.append(np.std(cooperativity_ls_ctrl))
+
+    # Returns an array of length 350, where each position is the median cooperativity score, and sd
+    return pos_coop, pos_coop_sd, pos_coop_ctrl, pos_coop_sd_ctrl
+
+
+def plot_cooperativity(cooperativity_vals, cooperativity_sd, cooperativity_vals_ctrl, cooperativity_sd_ctrl, motif_a, motif_b):
+    """Creates a plot demonstrating co-operativity of the two motifs"""
+    plt.axhline(y=1, color='grey', linestyle='--')
+    plt.plot(range(len(cooperativity_vals)), cooperativity_vals)
+    plt.plot(range(len(cooperativity_vals_ctrl)), cooperativity_vals_ctrl)
+    plt.title(motif_a + ' vs ' + motif_b)
+    figure = plt.gcf()
+    figure.set_size_inches(8, 6)
+    plt.savefig(image_path + motif_a + '_' + motif_b + '_spacing.pdf', dpi=100)
+    plt.clf()
+
+
+# ====================================================================================================================
+# Main code
+# ====================================================================================================================
+
+
+# Load keras model
+keras_model = model_from_json(open(model_path_prefix + '.json').read())
+keras_model.load_weights(model_path_prefix + '.h5')
+
+# Create background sequences to insert motifs into
+pred_background_activity = create_background_sequences()[0]
+
+# Load the motif database for JASPAR CORE 2022 Vertebrates
+motif_df_1 = pd.read_csv(motif_db_1_path, sep='\t')
+motif_df_2 = pd.read_csv(motif_db_2_path, sep='\t')
+
+# Create each combination of motifs in a list
+motif_1_id_to_seq_dict = dict(zip(motif_df_1.motif_id, motif_df_1.consensus))
+motif_2_id_to_seq_dict = dict(zip(motif_df_2.motif_id, motif_df_2.consensus))
+
+motif_1_list = motif_df_1['motif_id'].tolist()
+motif_2_list = motif_df_2['motif_id'].tolist()
+motif_combination_list = list(itertools.product(motif_1_list, motif_2_list))
+
+# For each pair of motifs, create a FASTA file for input to DeepSTARR
+for element in motif_combination_list:
+    print(element)
+    motif_a_id = element[0]
+    motif_a_seq = motif_1_id_to_seq_dict[element[0]]
+    motif_b_id = element[1]
+    motif_b_seq = motif_2_id_to_seq_dict[element[1]]
+
+    # Determine the co-operativity values for each
+    cooperativity_vals, cooperativity_sd, cooperativity_vals_ctrl, cooperativity_sd_ctrl = create_sequences_with_motifs(
+        motif_a_id, motif_a_seq, motif_b_id, motif_b_seq, pred_background_activity)
+
+    # Plot
+    plot_cooperativity(cooperativity_vals, cooperativity_sd, cooperativity_vals_ctrl, cooperativity_sd_ctrl,
+                       motif_a_id, motif_b_id)
