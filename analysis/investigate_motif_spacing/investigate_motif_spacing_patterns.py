@@ -9,6 +9,7 @@
 # ====================================================================================================================
 
 from keras.models import model_from_json
+import tensorflow as tf
 from Bio import SeqIO
 import numpy as np
 import pandas as pd
@@ -23,14 +24,18 @@ import itertools
 # ====================================================================================================================
 # Global settings and parameters
 # ====================================================================================================================
+tf.debugging.set_log_device_placement(False)
+
 output_folder = "./output/"
 motif_db_1_path = "./input/oct4_and_sox2_consensus.tsv"
-motif_db_2_path = "./input/jaspar.2022.vert.core.consensus.tsv"
+#motif_db_2_path = "./input/jaspar.2022.vert.core.consensus.tsv"
+motif_db_2_path = "./input/oct4_and_sox2_consensus.tsv"
+
 background_sequence_path = output_folder + "fastas/background.sequence.fa"
 fasta_path = output_folder + "fastas/"
 image_path = output_folder + "figures/"
 model_path_prefix = "/home/andrew/Documents/research/phd_research/deep_learning/mesc_700bp_deepstarr/build_model/deepstarr_default_params_700bp_attempt_1/model_output/Model_DeepSTARR"
-num_sequences_per_motif = 100
+num_sequences_per_motif = 50
 sequence_length = 700
 alphabet = "ACGT"
 
@@ -67,7 +72,7 @@ def predict_activity(seqs):
     seqs_oh = one_hot_encode(seqs)
     X = np.nan_to_num(seqs_oh)
     X_reshaped = X.reshape((X.shape[0], X.shape[1], X.shape[2]))
-    Y_pred = keras_model.predict(X_reshaped)
+    Y_pred = keras_model.predict(X_reshaped, verbose=None)
     return [2**item for item in Y_pred]
 
 
@@ -265,3 +270,12 @@ for element in motif_combination_list:
     # Plot
     plot_cooperativity(cooperativity_vals, cooperativity_sd, cooperativity_vals_ctrl, cooperativity_sd_ctrl,
                        motif_a_id, motif_b_id)
+
+# %%
+# What if I plot the difference between control and original?
+plt.axhline(y=1, color='grey', linestyle='--')
+plt.plot(range(len(cooperativity_vals)), cooperativity_vals)
+plt.plot(range(len(cooperativity_vals_ctrl)), cooperativity_vals_ctrl)
+
+plt.plot(range(len(cooperativity_vals_ctrl)), [
+         a_i - b_i for a_i, b_i in zip(cooperativity_vals, cooperativity_vals_ctrl)])

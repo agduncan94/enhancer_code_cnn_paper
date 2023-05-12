@@ -9,8 +9,10 @@
 #num_replicates=3
 #declare -a models=('deepstarr' 'explainn' 'motif_db_deepstarr' 'motif_learned_deepstarr' 'motif_db_linear_model' 'motif_learned_linear_model')
 
-num_replicates=3
-declare -a models=('motif_db_deepstarr' 'motif_learned_deepstarr' 'motif_db_linear_model' 'motif_learned_linear_model')
+num_replicates=1
+#declare -a models=('motif_learned_linear_model' 'motif_learned_deepstarr' 'motif_db_linear_model' 'motif_db_deepstarr')
+declare -a models=('motif_learned_linear_model' 'motif_learned_deepstarr')
+
 
 for m in "${models[@]}"
 do

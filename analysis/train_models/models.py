@@ -29,11 +29,12 @@ import seaborn as sns
 # ====================================================================================================================
 # Global settings and parameters
 # ====================================================================================================================
-tf.debugging.set_log_device_placement(False)
+#tf.debugging.set_log_device_placement(False)
 file_folder = "../process_data/output/filtered_N/"
 output_folder = "./output/"
 correlation_file_path = output_folder + 'model_correlation.tsv'
-motif_db_path = "./input/JASPAR2022_CORE_non-redundant_pfms_jaspar.txt"
+#motif_db_path = "./input/JASPAR2022_CORE_non-redundant_pfms_jaspar.txt"
+motif_db_path = "./input/sampled.motifs.txt"
 
 # Constants
 SEQUENCE_SIZE = 700
@@ -161,6 +162,8 @@ def MotifDBLinearModel():
 				  loss_weights=[1, 1],
 				  metrics=[Pearson])
 	
+	print(model.summary())
+	
 	return model
 
 def MotifLearnedLinearModel():
@@ -174,10 +177,9 @@ def MotifLearnedLinearModel():
 			'conv1_kernel_size': 19,
 			'conv1_shape': 128,
 			'conv1_pool_size': 10,
-			'dense_shape': 256,
 			'motif_activation': 'exponential',
 			'lr': 0.002,
-			'dropuout_prob': 0.4
+			'dropout_prob': 0.4
 		}
 	
 	input = kl.Input(shape=(SEQUENCE_SIZE, ALPHABET_SIZE))
@@ -216,7 +218,8 @@ def MotifDBDeepSTARR():
 			'padding': 'valid',
 			'conv1_shape': 1,
 			'conv1_pool_size': 10,
-			'droput_prob': 0.4,
+			'dense_shape': 256,
+			'dropout_prob': 0.4,
 			'motif_activation': 'exponential',
 			'dense_activation': 'relu',
 			'lr': 0.002
@@ -226,6 +229,7 @@ def MotifDBDeepSTARR():
 	
 	# Load the motif DB
 	motif_db = utils.motif_db(motif_db_path)
+	print(motif_db)
 
 	# Create motif layers	
 	motif_layers = []
@@ -245,20 +249,20 @@ def MotifDBDeepSTARR():
 		motif_layer = Flatten()(motif_layer)
 		
 		motif_layers.append(motif_layer)
-		
+
 	motif_layers = kl.concatenate(motif_layers)
-	
+
 	# First dense layer
 	x = kl.Dense(params['dense_shape'], name='Dense_a')(motif_layers)
 	x = BatchNormalization()(x)
 	x = Activation(params['dense_activation'])(x)
-	x = Dropout(params['dropuout_prob'])(x)
+	x = Dropout(params['dropout_prob'])(x)
 	
 	# Second dense layer
 	x = kl.Dense(params['dense_shape'], name='Dense_b')(x)
 	x = BatchNormalization()(x)
 	x = Activation(params['dense_activation'])(x)
-	x = Dropout(params['dropuout_prob'])(x)
+	x = Dropout(params['dropout_prob'])(x)
 	
 	bottleneck = x
 		
@@ -280,6 +284,8 @@ def MotifDBDeepSTARR():
 				  loss_weights=[1, 1],
 				  metrics=[Pearson])
 	
+	print(model.summary())
+	
 	return model
 
 def MotifLearnedDeepSTARR():
@@ -297,7 +303,7 @@ def MotifLearnedDeepSTARR():
 			'lr': 0.002,
 			'motif_activation': 'exponential',
 			'dense_activation': 'relu',
-			'dropuout_prob': 0.4
+			'dropout_prob': 0.4
 		}
 	
 	input = kl.Input(shape=(SEQUENCE_SIZE, ALPHABET_SIZE))
@@ -316,13 +322,13 @@ def MotifLearnedDeepSTARR():
 	x = kl.Dense(params['dense_shape'], name='Dense_a')(x)
 	x = BatchNormalization()(x)
 	x = Activation(params['dense_activation'])(x)
-	x = Dropout(params['dropuout_prob'])(x)
+	x = Dropout(params['dropout_prob'])(x)
 	
 	# Second dense layer
 	x = kl.Dense(params['dense_shape'], name='Dense_b')(x)
 	x = BatchNormalization()(x)
 	x = Activation(params['dense_activation'])(x)
-	x = Dropout(params['dropuout_prob'])(x)
+	x = Dropout(params['dropout_prob'])(x)
 	
 	bottleneck = x
 	
@@ -470,7 +476,7 @@ def DeepSTARR():
 def train(model, model_type, replicate):
 	# Create a unique identifier
 	model_id = model_type + "_rep" + str(replicate)
-	
+
 	# Create folder for output
 	model_output_folder = output_folder + model_id + "/"
 	os.makedirs(model_output_folder, exist_ok=True)
