@@ -26,16 +26,16 @@ import itertools
 # ====================================================================================================================
 tf.debugging.set_log_device_placement(False)
 
-output_folder = "./output/"
+output_folder = "./output_oct4_sox2_vs_sample_motifs/"
 motif_db_1_path = "./input/oct4_and_sox2_consensus.tsv"
 #motif_db_2_path = "./input/jaspar.2022.vert.core.consensus.tsv"
-motif_db_2_path = "./input/oct4_and_sox2_consensus.tsv"
+motif_db_2_path = "./input/sample.motifs.3.txt"
 
 background_sequence_path = output_folder + "fastas/background.sequence.fa"
 fasta_path = output_folder + "fastas/"
 image_path = output_folder + "figures/"
 model_path_prefix = "/home/andrew/Documents/research/phd_research/deep_learning/mesc_700bp_deepstarr/build_model/deepstarr_default_params_700bp_attempt_1/model_output/Model_DeepSTARR"
-num_sequences_per_motif = 50
+num_sequences_per_motif = 30
 sequence_length = 700
 alphabet = "ACGT"
 
@@ -47,6 +47,12 @@ os.makedirs(image_path, exist_ok=True)
 # ====================================================================================================================
 # Helper functions
 # =================================================x===================================================================
+
+
+def reverse_complement(dna):
+    """Performs reverse complement on the given DNA sequence"""
+    complement = {'A': 'T', 'C': 'G', 'G': 'C', 'T': 'A'}
+    return ''.join([complement[base] for base in dna[::-1]])
 
 
 def one_hot_encode(seqs, standardize=None):
@@ -130,7 +136,7 @@ def create_sequences_with_motifs(motif_id_1, consensus_1, motif_id_2, consensus_
     pos_coop_sd_ctrl = []
 
     max_pos = int(sequence_length/2) - \
-        int(len(motif_a_seq)/2) - int(len(motif_b_seq))
+        int(len(consensus_1)/2) - int(len(consensus_2))
 
     for position in range(max_pos):
         cooperativity_ls = []
@@ -154,25 +160,30 @@ def create_sequences_with_motifs(motif_id_1, consensus_1, motif_id_2, consensus_
             # Determine position to insert motif B
             if (side == 0):
                 motif_b_insertion_location = int(
-                    int(sequence_length/2) - len(motif_a_seq)/2 - len(motif_b_seq)) - position
+                    int(sequence_length/2) - len(consensus_1)/2 - len(consensus_2)) - position
             else:
                 motif_b_insertion_location = int(
-                    int(sequence_length/2) + len(motif_a_seq)/2) + position
+                    int(sequence_length/2) + len(consensus_1)/2) + position
+
+            # Determine RC
+            rc = randint(0, 1)
+            if (rc == 1):
+                consensus_2 = reverse_complement(consensus_2)
 
             # Create sequences with consensus sites A, B, and AB
             sequence_motif_a_only = insert_tfbs_into_center(
-                sequence, motif_a_seq)
+                sequence, consensus_1)
             sequence_motif_b_only = insert_tfbs_into_sequence_at_pos(
-                sequence, motif_b_seq, motif_b_insertion_location)
+                sequence, consensus_2, motif_b_insertion_location)
             sequence_both_motifs = insert_tfbs_into_sequence_at_pos(
-                sequence_motif_a_only, motif_b_seq, motif_b_insertion_location)
+                sequence_motif_a_only, consensus_2, motif_b_insertion_location)
 
             A_ls.append(sequence_motif_a_only)
             B_ls.append(sequence_motif_b_only)
             AB_ls.append(sequence_both_motifs)
 
             # Create control sequences with consensus sites A, B, and AB
-            scrambled_motif = scramble_motif(motif_b_seq)
+            scrambled_motif = scramble_motif(consensus_2)
             sequence_motif_b_only = insert_tfbs_into_sequence_at_pos(
                 sequence, scrambled_motif, motif_b_insertion_location)
             sequence_both_motifs = insert_tfbs_into_sequence_at_pos(
@@ -255,6 +266,10 @@ motif_1_list = motif_df_1['motif_id'].tolist()
 motif_2_list = motif_df_2['motif_id'].tolist()
 motif_combination_list = list(itertools.product(motif_1_list, motif_2_list))
 
+# Measurements
+slope_ls = []
+magnitude_ls = []
+
 # For each pair of motifs, create a FASTA file for input to DeepSTARR
 for element in motif_combination_list:
     print(element)
@@ -266,6 +281,14 @@ for element in motif_combination_list:
     # Determine the co-operativity values for each
     cooperativity_vals, cooperativity_sd, cooperativity_vals_ctrl, cooperativity_sd_ctrl = create_sequences_with_motifs(
         motif_a_id, motif_a_seq, motif_b_id, motif_b_seq, pred_background_activity)
+
+    # Determine slope of the line
+    slope, intercept, r_value, p_value, std_err = stats.linregress(
+        cooperativity_vals, list(range(cooperativity_vals)))
+    slope_ls.append(slope)
+
+    # Determine the largest magnitude
+    magnitude_ls.append(max(cooperativity_vals))
 
     # Plot
     plot_cooperativity(cooperativity_vals, cooperativity_sd, cooperativity_vals_ctrl, cooperativity_sd_ctrl,

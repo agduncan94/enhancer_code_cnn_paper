@@ -7,6 +7,7 @@
 # ====================================================================================================================
 # Imports
 # ====================================================================================================================
+import matplotlib.colors as mcolors
 from keras.models import model_from_json
 from Bio import SeqIO
 import numpy as np
@@ -21,15 +22,17 @@ from scipy import stats
 # ====================================================================================================================
 # Global settings and parameters
 # ====================================================================================================================
-output_folder = "./output/"
-motif_db_path = "./input/jaspar.2022.core.vertebrate.consensus.sequences.tsv"
+output_folder = "./output_cohen_full/"
+#motif_db_path = "./input/jaspar.2022.core.vertebrate.consensus.sequences.tsv"
+#motif_db_path = "./input/cohen.consensus.sequences.tsv"
 #motif_db_path = "./input/sample.motifs.tsv"
+motif_db_path = "./input/cohen.full.seqs.tsv"
 background_sequence_path = "./output/fastas/background.sequence.fa"
-fasta_path = "./output/fastas/"
-image_path = "./output/figures/"
+fasta_path = output_folder + "fastas/"
+image_path = output_folder + "figures/"
 #model_path_prefix = "../train_models/output/Model_deepstarr_1"
 model_path_prefix = "/home/andrew/Documents/research/phd_research/deep_learning/mesc_700bp_deepstarr/build_model/deepstarr_default_params_700bp_attempt_1/model_output/Model_DeepSTARR"
-num_sequences_per_motif = 500
+num_sequences_per_motif = 100
 alphabet = "ACGT"
 
 # Create folders
@@ -40,6 +43,12 @@ os.makedirs(image_path, exist_ok=True)
 # ====================================================================================================================
 # Helper functions
 # ====================================================================================================================
+
+
+def reverse_complement(dna):
+    """Performs reverse complement on the given DNA sequence"""
+    complement = {'A': 'T', 'C': 'G', 'G': 'C', 'T': 'A'}
+    return ''.join([complement[base] for base in dna[::-1]])
 
 
 def one_hot_encode(seqs, standardize=None):
@@ -105,6 +114,10 @@ def create_sequences_with_motif(motif_id, consensus):
     fasta_sequences = SeqIO.parse(open(background_sequence_path), 'fasta')
     for fasta in fasta_sequences:
         sequence = str(fasta.seq)
+
+        # Randomly RC motif sequence
+        if randint(0, 1) == 1:
+            sequence = reverse_complement(sequence)
 
         # Choose a random position
         position = randint(0, len(sequence) - len(consensus))
@@ -197,7 +210,7 @@ scrambled_motif_vs_background_adj_pval_col = []
 for index, row in motif_df.iterrows():
     motif_id = row['motif_id']
     motif_name = row['name']
-    consensus = row['consensus']
+    consensus = row['consensus'].upper()
     print(motif_id)
 
     name_col.append(motif_name)
@@ -255,27 +268,81 @@ result.to_csv(output_folder + '/' +
 
 #plt.scatter(x=result['motif_cd'],y=result['adj_p_val_motif_vs_bg'].apply(lambda x:-np.log10(x)),s=1)
 
+# %%
+
 fig = plt.figure(figsize=(10, 10))
+plt.rcParams.update({'font.size': 17})
 plt.scatter(x=result['motif_cd'], y=result['adj_p_val_motif_vs_bg'].apply(
-    lambda x: -np.log10(x)), s=1, label="Not significant")
+    lambda x: -np.log10(x)), s=40, label="Not significant", edgecolors="black", color="gainsboro")
 
 # highlight down- or up- regulated genes
 #down = result[(result['motif_cd'].apply(lambda x:np.log2(x))<=-1)&(result['adj_p_val_motif_vs_bg']<=0.01)&(result['adj_p_val_control_vs_bg']>0.01)]
 #up = result[(result['motif_cd'].apply(lambda x:np.log2(x))>=1)&(result['adj_p_val_motif_vs_bg']<=0.01)&(result['adj_p_val_control_vs_bg']>0.01)]
 
-down = result[(result['motif_cd'] <= 0) & (result['adj_p_val_motif_vs_bg']
-                                           <= 0.01) & (result['adj_p_val_control_vs_bg'] > 0.01)]
-up = result[(result['motif_cd'] >= 0) & (result['adj_p_val_motif_vs_bg']
-                                         <= 0.01) & (result['adj_p_val_control_vs_bg'] > 0.01)]
+down = result[(result['motif_cd'] <= min(result['control_cd'])) & (result['adj_p_val_motif_vs_bg']
+                                                                   <= 0.01) & (result['adj_p_val_control_vs_bg'] > 0.01)]
+up = result[(result['motif_cd'] >= max(result['control_cd'])) & (result['adj_p_val_motif_vs_bg']
+                                                                 <= 0.01) & (result['adj_p_val_control_vs_bg'] > 0.01)]
 
 plt.scatter(x=down['motif_cd'], y=down['adj_p_val_motif_vs_bg'].apply(
-    lambda x: -np.log10(x)), s=3, label="Repressors", color="blue")
+    lambda x: -np.log10(x)), s=40, label="Repressors", color="tab:cyan", edgecolors="black")
 plt.scatter(x=up['motif_cd'], y=up['adj_p_val_motif_vs_bg'].apply(
-    lambda x: -np.log10(x)), s=3, label="Activators", color="red")
+    lambda x: -np.log10(x)), s=40, label="Activators", color="tab:red", edgecolors="black")
 
 plt.xlabel("log2 fold change")
 plt.ylabel("-log10 p-value")
-# plt.axhline(2,color="grey",linestyle="--")
+plt.axhline(2, color="black", linestyle="--")
+plt.axvline(min(result['control_cd']), color="black", linestyle="--")
+plt.axvline(max(result['control_cd']), color="black", linestyle="--")
+
+# Repressors
+# plt.annotate('NFIB/C/X', xy=(-0.39, 31.3), xycoords='data',
+#               xytext=(-15, 25), textcoords='offset points',
+#               arrowprops=dict(facecolor='black', shrink=0.05),
+#               horizontalalignment='right', verticalalignment='bottom')
+
+# # Activators
+# plt.annotate('TP53', xy=(5.6, 31.6), xycoords='data',
+#               xytext=(-15, 25), textcoords='offset points',
+#               arrowprops=dict(facecolor='black', shrink=0.05),
+#               horizontalalignment='right', verticalalignment='bottom')
+
+# plt.annotate('TP73', xy=(5.53, 30.7), xycoords='data',
+#               xytext=(30, -45), textcoords='offset points',
+#               arrowprops=dict(facecolor='black', shrink=0.05),
+#               horizontalalignment='right', verticalalignment='bottom')
+
+# plt.annotate('TP63', xy=(5.1, 30.7), xycoords='data',
+#               xytext=(-5, -45), textcoords='offset points',
+#               arrowprops=dict(facecolor='black', shrink=0.05),
+#               horizontalalignment='right', verticalalignment='bottom')
+
+# plt.annotate('POU2F1::SOX2', xy=(2.35, 31.5), xycoords='data',
+#               xytext=(65, 45), textcoords='offset points',
+#               arrowprops=dict(facecolor='black', shrink=0.05),
+#               horizontalalignment='right', verticalalignment='bottom')
+
+# plt.annotate('Nfe2l2', xy=(2, 31.6), xycoords='data',
+#               xytext=(55, 30), textcoords='offset points',
+#               arrowprops=dict(facecolor='black', shrink=0.05),
+#               horizontalalignment='right', verticalalignment='bottom')
+
+# plt.annotate('Pou5f1::SOX2', xy=(1.7, 31), xycoords='data',
+#               xytext=(35, -45), textcoords='offset points',
+#               arrowprops=dict(facecolor='black', shrink=0.05),
+#               horizontalalignment='right', verticalalignment='bottom')
+
+# plt.annotate('KLF4', xy=(0.22, 12.2), xycoords='data',
+#               xytext=(65, -45), textcoords='offset points',
+#               arrowprops=dict(facecolor='black', shrink=0.05),
+#               horizontalalignment='right', verticalalignment='bottom')
+
+# plt.annotate('Esrrb', xy=(0.32, 24.9), xycoords='data',
+#               xytext=(65, -45), textcoords='offset points',
+#               arrowprops=dict(facecolor='black', shrink=0.05),
+#               horizontalalignment='right', verticalalignment='bottom')
+
 plt.legend()
 
-plt.savefig('./volcano.png')
+plt.savefig(output_folder +
+            'jaspar_vertebrate_important_deep_starr_volcano_no_annotations.png')
