@@ -22,11 +22,12 @@ from scipy import stats
 # ====================================================================================================================
 # Global settings and parameters
 # ====================================================================================================================
-output_folder = "./output_cohen_full/"
-#motif_db_path = "./input/jaspar.2022.core.vertebrate.consensus.sequences.tsv"
-#motif_db_path = "./input/cohen.consensus.sequences.tsv"
-#motif_db_path = "./input/sample.motifs.tsv"
-motif_db_path = "./input/cohen.full.seqs.tsv"
+#output_folder = "./output_cohen_motif_matches/"
+#output_folder = "./output_cohen_sequences/"
+output_folder = "./output_shanelle_tfbs/"
+#motif_db_path = "./input/cohen.motif.matches.consensus.txt"
+motif_db_path = "/home/andrew/Documents/research/phd_research/deep_learning/shanelle/sequences_no_strong_tfbs/ordered_tfbs_seqs.txt"
+#motif_db_path = "./input/cohen.sequences.tsv"
 background_sequence_path = "./output/fastas/background.sequence.fa"
 fasta_path = output_folder + "fastas/"
 image_path = output_folder + "figures/"
@@ -39,6 +40,9 @@ alphabet = "ACGT"
 os.makedirs(output_folder, exist_ok=True)
 os.makedirs(fasta_path, exist_ok=True)
 os.makedirs(image_path, exist_ok=True)
+
+# Set GPU id
+os.environ["CUDA_VISIBLE_DEVICES"] = '1'
 
 # ====================================================================================================================
 # Helper functions
