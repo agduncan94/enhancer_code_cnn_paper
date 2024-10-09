@@ -18,27 +18,35 @@ from random import randrange, randint
 import seaborn as sns
 import os
 from scipy import stats
+import tensorflow as tf
+import ml_models
 
 # ====================================================================================================================
 # Global settings and parameters
 # ====================================================================================================================
-output_folder = "./output_cohen_full/"
-#motif_db_path = "./input/jaspar.2022.core.vertebrate.consensus.sequences.tsv"
-#motif_db_path = "./input/cohen.consensus.sequences.tsv"
-#motif_db_path = "./input/sample.motifs.tsv"
-motif_db_path = "./input/cohen.full.seqs.tsv"
+
+output_folder = "./output_interpretable_model_841_motifs_retry/"
+#output_folder = "./output_deepstarr_841_motifs_retry/"
+
+motif_db_path = "./input/jaspar.2022.core.vertebrate.consensus.sequences.tsv"
 background_sequence_path = "./output/fastas/background.sequence.fa"
 fasta_path = output_folder + "fastas/"
 image_path = output_folder + "figures/"
 #model_path_prefix = "../train_models/output/Model_deepstarr_1"
-model_path_prefix = "/home/andrew/Documents/research/phd_research/deep_learning/mesc_700bp_deepstarr/build_model/deepstarr_default_params_700bp_attempt_1/model_output/Model_DeepSTARR"
-num_sequences_per_motif = 100
+#model_path_prefix = "/home/andrew/research/phd_research/deep_learning/mesc_700bp_deepstarr/build_model/deepstarr_default_params_700bp_attempt_1/model_output/Model_DeepSTARR"
+#model_path_prefix = "/home/andrew/research/phd_research/mini_analyses/mesc_starr_seq_and_phylo_aug/output/mesc_starr_augmentation/DeepSTARR_rep1_frac1.0/Model_DeepSTARR_rep1_frac1.0_none"
+#model_path_prefix = "/home/andrew/research/phd_research/papers/enhancer_code_cnn_paper/analysis/train_models/output/deepstarr_rep1/Model_deepstarr_rep1"
+model_path_prefix = "/home/andrew/research/phd_research/mini_analyses/mesc_starr_seq_and_phylo_aug/output/mesc_starr_db_interpretable_jaspar_2022_nr_vert/MOTIF_DB_INTERPRETABLE_rep1_frac1.0/Model_MOTIF_DB_INTERPRETABLE_rep1_frac1.0_none_new_format"
+num_sequences_per_motif = 500
 alphabet = "ACGT"
 
 # Create folders
 os.makedirs(output_folder, exist_ok=True)
 os.makedirs(fasta_path, exist_ok=True)
 os.makedirs(image_path, exist_ok=True)
+
+# Set GPU id
+os.environ["CUDA_VISIBLE_DEVICES"] = '1'
 
 # ====================================================================================================================
 # Helper functions
@@ -186,8 +194,10 @@ def cohen_d(x, y):
 
 
 # Load keras model
-keras_model = model_from_json(open(model_path_prefix + '.json').read())
-keras_model.load_weights(model_path_prefix + '.h5')
+#keras_model = model_from_json(open(model_path_prefix + '.json').read())
+#keras_model.load_weights(model_path_prefix + '.h5')
+
+keras_model = tf.keras.models.load_model(model_path_prefix, custom_objects={'TrainablePooling': ml_models.TrainablePooling, 'TrainableScaling': ml_models.TrainableScaling, 'Pearson': ml_models.Pearson}, compile=True)
 
 # Create background sequences to insert motifs into
 pred_background_activity = create_background_sequences()
@@ -263,6 +273,13 @@ motifs_cohen_d = pd.DataFrame(list(zip(id_col, name_col, motif_vs_background_col
 motif_name_df = pd.read_csv(motif_db_path, sep='\t')
 result = pd.merge(motif_name_df, motifs_cohen_d,
                   how="inner", on=["motif_id", "motif_id"])
+
+result['type'] = 'Neutral'
+result.loc[(result['motif_cd'] <= min(result['control_cd'])) & (result['adj_p_val_motif_vs_bg']
+                                                                   <= 0.01) & (result['adj_p_val_control_vs_bg'] > 0.01), 'type'] = 'Repressor'
+
+result.loc[(result['motif_cd'] >= max(result['control_cd'])) & (result['adj_p_val_motif_vs_bg']
+                                                                   <= 0.01) & (result['adj_p_val_control_vs_bg'] > 0.01), 'type'] = 'Activator'
 result.to_csv(output_folder + '/' +
               'jaspar.expressed.tfbs.effect.size.tsv', sep='\t', index=False)
 

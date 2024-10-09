@@ -20,21 +20,22 @@ import seaborn as sns
 import os
 from scipy import stats
 import itertools
+import gc
+from scipy.interpolate import spline
 
 # ====================================================================================================================
 # Global settings and parameters
 # ====================================================================================================================
 tf.debugging.set_log_device_placement(False)
 
-output_folder = "./output_oct4_sox2_vs_sample_motifs/"
-motif_db_1_path = "./input/oct4_and_sox2_consensus.tsv"
-#motif_db_2_path = "./input/jaspar.2022.vert.core.consensus.tsv"
-motif_db_2_path = "./input/sample.motifs.3.txt"
+output_folder = "./output_pluripotent_vs_repressor_motifs_bins_all/"
+motif_db_1_path = "./input/jaspar.2022.vert.nr.tfbs.pluripotent.consensus.txt"
+motif_db_2_path = "./input/jaspar.2022.vert.nr.tfbs.repressors.consensus.txt"
 
 background_sequence_path = output_folder + "fastas/background.sequence.fa"
 fasta_path = output_folder + "fastas/"
 image_path = output_folder + "figures/"
-model_path_prefix = "/home/andrew/Documents/research/phd_research/deep_learning/mesc_700bp_deepstarr/build_model/deepstarr_default_params_700bp_attempt_1/model_output/Model_DeepSTARR"
+model_path_prefix = "/home/andrew/research/phd_research/deep_learning/mesc_700bp_deepstarr/build_model/deepstarr_default_params_700bp_attempt_1/model_output/Model_DeepSTARR"
 num_sequences_per_motif = 30
 sequence_length = 700
 alphabet = "ACGT"
@@ -77,8 +78,11 @@ def predict_activity(seqs):
     """Predict the values of the given sequences"""
     seqs_oh = one_hot_encode(seqs)
     X = np.nan_to_num(seqs_oh)
+    del seqs_oh
     X_reshaped = X.reshape((X.shape[0], X.shape[1], X.shape[2]))
+    del X
     Y_pred = keras_model.predict(X_reshaped, verbose=None)
+    del X_reshaped
     return [2**item for item in Y_pred]
 
 
@@ -226,6 +230,8 @@ def create_sequences_with_motifs(motif_id_1, consensus_1, motif_id_2, consensus_
         pos_coop_ctrl.append(np.median(cooperativity_ls_ctrl))
         pos_coop_sd_ctrl.append(np.std(cooperativity_ls_ctrl))
 
+        del fasta_sequences
+
     # Returns an array of length 350, where each position is the median cooperativity score, and sd
     return pos_coop, pos_coop_sd, pos_coop_ctrl, pos_coop_sd_ctrl
 
@@ -240,7 +246,6 @@ def plot_cooperativity(cooperativity_vals, cooperativity_sd, cooperativity_vals_
     figure.set_size_inches(8, 6)
     plt.savefig(image_path + motif_a + '_' + motif_b + '_spacing.pdf', dpi=100)
     plt.clf()
-
 
 # ====================================================================================================================
 # Main code
@@ -267,8 +272,12 @@ motif_2_list = motif_df_2['motif_id'].tolist()
 motif_combination_list = list(itertools.product(motif_1_list, motif_2_list))
 
 # Measurements
+motif_a_ls = []
+motif_b_ls = []
 slope_ls = []
 magnitude_ls = []
+slope_ctrl_ls = []
+magnitude_ctrl_ls = []
 
 # For each pair of motifs, create a FASTA file for input to DeepSTARR
 for element in motif_combination_list:
@@ -278,27 +287,52 @@ for element in motif_combination_list:
     motif_b_id = element[1]
     motif_b_seq = motif_2_id_to_seq_dict[element[1]]
 
+    motif_a_ls.append(motif_a_id)
+    motif_b_ls.append(motif_b_id)
+
     # Determine the co-operativity values for each
     cooperativity_vals, cooperativity_sd, cooperativity_vals_ctrl, cooperativity_sd_ctrl = create_sequences_with_motifs(
         motif_a_id, motif_a_seq, motif_b_id, motif_b_seq, pred_background_activity)
 
+    # Determine difference in bins
+    bin_1 = cooperativity_vals[:100]
+    bin_2 = cooperativity_vals[-100:]
+    bin_diff = max(bin_1) - max(bin_2)
+    slope_ls.append(bin_diff)
+
+    bin_1_ctrl = cooperativity_vals_ctrl[:100]
+    bin_2_ctrl = cooperativity_vals_ctrl[-100:]
+    bin_diff_ctrl = max(bin_1_ctrl) - max(bin_2_ctrl)
+    slope_ctrl_ls.append(bin_diff_ctrl)
+
     # Determine slope of the line
-    slope, intercept, r_value, p_value, std_err = stats.linregress(
-        cooperativity_vals, list(range(cooperativity_vals)))
-    slope_ls.append(slope)
+    #slope, intercept, r_value, p_value, std_err = stats.linregress(
+    #    cooperativity_vals, list(range(len(cooperativity_vals))))
+    #slope_ls.append(slope)
+
+    #slope, intercept, r_value, p_value, std_err = stats.linregress(
+    #    cooperativity_vals_ctrl, list(range(len(cooperativity_vals_ctrl))))
+    #slope_ctrl_ls.append(slope)
 
     # Determine the largest magnitude
     magnitude_ls.append(max(cooperativity_vals))
+    magnitude_ctrl_ls.append(max(cooperativity_vals_ctrl))
 
     # Plot
     plot_cooperativity(cooperativity_vals, cooperativity_sd, cooperativity_vals_ctrl, cooperativity_sd_ctrl,
                        motif_a_id, motif_b_id)
+    gc.collect()
 
+final_df = pd.DataFrame(list(zip(motif_a_ls, motif_b_ls, magnitude_ls, magnitude_ctrl_ls, slope_ls, slope_ctrl_ls)), columns=[
+                        'motif_a', 'motif_b', 'magnitude', 'magnitude ctrl', 'slope', 'slope_ctrl'])
+
+final_df.to_csv(output_folder + 'motif_stats.tsv',
+                index=False, header=True, sep='\t')
 # %%
 # What if I plot the difference between control and original?
-plt.axhline(y=1, color='grey', linestyle='--')
-plt.plot(range(len(cooperativity_vals)), cooperativity_vals)
-plt.plot(range(len(cooperativity_vals_ctrl)), cooperativity_vals_ctrl)
+# plt.axhline(y=1, color='grey', linestyle='--')
+# plt.plot(range(len(cooperativity_vals)), cooperativity_vals)
+# plt.plot(range(len(cooperativity_vals_ctrl)), cooperativity_vals_ctrl)
 
-plt.plot(range(len(cooperativity_vals_ctrl)), [
-         a_i - b_i for a_i, b_i in zip(cooperativity_vals, cooperativity_vals_ctrl)])
+# plt.plot(range(len(cooperativity_vals_ctrl)), [
+#          a_i - b_i for a_i, b_i in zip(cooperativity_vals, cooperativity_vals_ctrl)])
