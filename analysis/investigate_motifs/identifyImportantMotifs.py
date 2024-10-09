@@ -24,11 +24,12 @@ import ml_models
 # ====================================================================================================================
 # Global settings and parameters
 # ====================================================================================================================
-
-output_folder = "./output_interpretable_model_841_motifs_retry/"
-#output_folder = "./output_deepstarr_841_motifs_retry/"
-
-motif_db_path = "./input/jaspar.2022.core.vertebrate.consensus.sequences.tsv"
+#output_folder = "./output_cohen_motif_matches/"
+#output_folder = "./output_cohen_sequences/"
+output_folder = "./output_shanelle_tfbs/"
+#motif_db_path = "./input/cohen.motif.matches.consensus.txt"
+motif_db_path = "/home/andrew/Documents/research/phd_research/deep_learning/shanelle/sequences_no_strong_tfbs/ordered_tfbs_seqs.txt"
+#motif_db_path = "./input/cohen.sequences.tsv"
 background_sequence_path = "./output/fastas/background.sequence.fa"
 fasta_path = output_folder + "fastas/"
 image_path = output_folder + "figures/"

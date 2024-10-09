@@ -28,9 +28,9 @@ from scipy.interpolate import spline
 # ====================================================================================================================
 tf.debugging.set_log_device_placement(False)
 
-output_folder = "./output_pluripotent_vs_repressor_motifs_bins_all/"
+output_folder = "./output_pluripotent_vs_activator_motifs/"
 motif_db_1_path = "./input/jaspar.2022.vert.nr.tfbs.pluripotent.consensus.txt"
-motif_db_2_path = "./input/jaspar.2022.vert.nr.tfbs.repressors.consensus.txt"
+motif_db_2_path = "./input/jaspar.2022.vert.nr.tfbs.activators.consensus.20.random.txt"
 
 background_sequence_path = output_folder + "fastas/background.sequence.fa"
 fasta_path = output_folder + "fastas/"
@@ -313,6 +313,10 @@ for element in motif_combination_list:
     #slope, intercept, r_value, p_value, std_err = stats.linregress(
     #    cooperativity_vals_ctrl, list(range(len(cooperativity_vals_ctrl))))
     #slope_ctrl_ls.append(slope)
+
+    slope, intercept, r_value, p_value, std_err = stats.linregress(
+        cooperativity_vals_ctrl, list(range(len(cooperativity_vals_ctrl))))
+    slope_ctrl_ls.append(slope)
 
     # Determine the largest magnitude
     magnitude_ls.append(max(cooperativity_vals))
