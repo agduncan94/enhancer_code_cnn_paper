@@ -1,0 +1,23 @@
+# Change the working directory to 3_investigate_motifs/
+
+# Run Global Importance Analysis
+python GIA/1_identify_important_motifs.py ../2_train_models/output/Model_DeepSTARR 500 GIA/output/ inputs/motifs/jaspar.2022.core.vertebrate.consensus.sequences.tsv
+
+# Calculate SHAP scores for TF modisco
+python tf_modisco/2_calculate_shap_scores_for_tf_modisco.py ../2_train_models/output/Model_DeepSTARR tf_modisco/output/ inputs/peaks/starr.seq.mesc.2il.mm10_peaks.fa inputs/peaks/starr.seq.mesc.sl.mm10_peaks.fa
+
+# Run TF-modisco
+bash tf_modisco/3_run_tf_modisco.sh
+
+# Visualize SHAP for specific peaks (requires hardcoded values)
+python tf_modisco/4_visualize_peaks.shap.py
+
+# Investigate motif occurrence (Requires scanning for motif matches)
+python motif_occurrence/5_calculate_motif_occurrence.py motif_occurrence/output/ inputs/peaks/motif_scan/starr.seq.mesc.2il.mm10.motif_matches.txt inputs/peaks/motif_scan/negative.2il.mm10.motif_matches.txt 2il
+python motif_occurrence/5_calculate_motif_occurrence.py motif_occurrence/output/ inputs/peaks/motif_scan/starr.seq.mesc.sl.mm10.motif_matches.txt inputs/peaks/motif_scan/negative.sl.mm10.motif_matches.txt sl
+
+# Compare motif occurrence and effect
+python motif_occurrence/6_compare_motif_occurrence_and_effect.py motif_occurrence/output/starr_merged_2il_df.tsv motif_occurrence/output/starr_merged_sl_df.tsv GIA/output/motif_effect_size.tsv motif_occurrence/output/
+
+# Count overlap
+python tf_overlap/8_count_overlap_of_peaks_with_pluripotent_tfs.py

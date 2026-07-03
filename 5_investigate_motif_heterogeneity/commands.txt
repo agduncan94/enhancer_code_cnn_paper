@@ -1,0 +1,26 @@
+# Perform heterogeniety experiment
+python 1_scan_for_motifs_and_perturbate.py ../2_train_models/output/Model_DeepSTARR input/starr.seq.mesc.2il.mm10_peaks.fa ./output/
+
+# Cluster with cluster 3.0
+cluster -f output/fold_changes_2il_sub.tsv -m a -ca m -g 1 -e 1 -u output/fold_changes_2il_sub_ma_cam_g1_e1
+
+# Get overlaps of STARR-seq peaks with ChIP-seq and sort by clustered data
+python 2_get_overlap_with_tfs.py input/starr.seq.mesc.2il.mm10_peaks.bed input/chip_data/ output/fold_changes_2il_sub_ma_cam_g1_e1.cdt ./output/
+
+# Cluster with cluster 3.0
+cluster -f starr_chipseq_overlap_table.tsv -e 1 -u starr_chipseq_overlap_table_e1
+
+# Load CDT file in JAVA TreeView
+
+# Compute PAMS for peaks
+python compute_pams.py
+
+# Sort the PAMS results
+python sort_pams_results.py output_fixed_fc/fold_changes_2il_sub_fixed_ma_g1_e1.cdt output_fixed_fc/pams/pams_results.tsv output_fixed_fc/pams/
+
+# Get contribution scores for each peak
+python 4_calculate_shap_scores_for_visualization.py ../2_train_models/output/Model_DeepSTARR ./output_shap/ input/starr.seq.mesc.2il.mm10_peaks.fa
+
+# Plot contribution scores for peaks of interest
+python 5_visualize_peaks_shap.py output_shap/ <peakname>
+

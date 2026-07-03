@@ -1,0 +1,4 @@
+# Change the working directory to 2_train_models/
+
+# Train a model on the processed data
+bash perform_training.sh ../1_process_data/output/final_output/ ./output/ 700

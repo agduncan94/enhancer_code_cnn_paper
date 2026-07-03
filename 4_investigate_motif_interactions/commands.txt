@@ -1,0 +1,15 @@
+# Calculate motif interactions
+python 1_identify_motif_interactions_with_checkpoint.py ../2_train_models/output/Model_DeepSTARR 60 ./output/ ../3_investigate_motifs/GIA/output/important_motifs_2il.tsv
+python 1_identify_motif_interactions_with_checkpoint.py ../2_train_models/output/Model_DeepSTARR 60 ./output_random_loc/ ../3_investigate_motifs/GIA/output/important_motifs_2il.tsv
+
+# Cluster interactions
+cluster3 -f output/clustering/motif_interaction_clusters.tsv -u motif_interaction_clusters -g 7
+
+# NEW: Assign clusters
+# Manually select clusters using dendogram for shape and direction
+
+# Investigate Pou5f1::Sox2 style interactions
+python 3_investigate_cooperativity_interactions.py output/pou5f1_sox2/pou5f1_sox2_style_interactions.txt output/data/motif_per_residue_normalized.tsv output/data/motif_interaction_summary_table_3_types.tsv output/pou5f1_sox2/
+
+# Use uniprot tool to map the names to uniprot ids, remove duplicates, only reviewed ones and Mus_musculus
+# tf_names_to_uniprot_id.tsv 

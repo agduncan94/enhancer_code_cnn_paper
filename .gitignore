@@ -1,4 +1,5 @@
-**/output/
+**/*output*/
 **/archived/
-**/input/
+**/input*/
+**/__pycache__/
 *.tar.gz

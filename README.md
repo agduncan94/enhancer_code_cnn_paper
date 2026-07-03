@@ -1,5 +1,7 @@
 # Mouse ESC Deep Learning
 
+# NOTE THIS REPO IS UNDER CONSTRUCTION AS I TEST AND UPLOAD MY CODE
+
 This is the repository associated with the paper:
 Placeholder
 
@@ -20,7 +22,7 @@ cd enhancer_code_cnn_paper
 Create the conda environment and activate it.
 ```
 conda env create -f environment.yml
-conda activate mesc_paper
+conda activate mesc_deepstarr_paper
 ```
 
 ### Overview of codes
@@ -28,8 +30,10 @@ The analysis folder includes subfolders corresponding to different parts of the 
 
 | Folder | Description |
 | ----------- | ----------- |
-| analysis/data | This folder contains the data for training the different models. |
-| analysis/train_models | Trains 3 different models on the STARR-seq data and produces performance figures. | 
-| analysis/investigate_motifs | Identifies important motifs learned by the neural network and produces summary figures. |
-| analysis/investigate_tf_cooperativity | Investigates motif co-operativity and produces summary figures. |
-| analysis/investigate_tf_composition | Investigates motif composition and produces summary figures. |
+| 1_process_data | This folder contains the code for processing the raw data to prepare for model training. |
+| 2_train_models | Trains DeepSTARR models on the STARR-seq data. | 
+| 3_investigate_motifs | Identifies important motifs learned by the neural network and produces summary figures. |
+| 4_investigate_motif_interactions | Investigates motif co-operativity and produces summary figures. |
+| 5_investigate_motif_heterogeneity | Investigates motif composition and produces summary figures. |
+
+The instructions for running each folder is in the commands.txt file of each folder. Note that analyses must be run sequentially due to dependencies.
