@@ -1,2 +1,0 @@
-motif_id	name	consensus
-MA0141.3	ESRRB	TCAAGGTCATA

@@ -13,10 +13,12 @@ import numpy as np
 import tensorflow as tf
 import keras
 import keras.layers as kl
-from keras.layers.convolutional import MaxPooling1D
-from keras.layers.core import Dropout, Activation, Flatten
-from keras.layers import BatchNormalization, GlobalMaxPooling1D
+from tensorflow.keras.layers import MaxPooling1D, BatchNormalization, GlobalMaxPooling1D, Dropout, Activation, Flatten
 from keras.callbacks import EarlyStopping, History
+#from keras.layers.convolutional import MaxPooling1D
+#from keras.layers.core import Dropout, Activation, Flatten
+#from keras.layers import BatchNormalization, GlobalMaxPooling1D
+#from keras.callbacks import EarlyStopping, History
 import math
 import pickle
 import os
@@ -32,7 +34,7 @@ import seaborn as sns
 # ====================================================================================================================
 # tf.debugging.set_log_device_placement(False)
 file_folder = "../process_data/output/filtered_N/"
-output_folder = "./output/"
+output_folder = "./output/2il_vs_sl_plot_100_epochs/"
 correlation_file_path = output_folder + 'model_correlation.tsv'
 #motif_db_path = "./input/JASPAR2022_CORE_non-redundant_pfms_jaspar.txt"
 motif_db_path = "./input/sampled.motifs.txt"
@@ -40,9 +42,10 @@ motif_db_path = "./input/sampled.motifs.txt"
 # Constants
 SEQUENCE_SIZE = 700
 ALPHABET_SIZE = 4
-BATCH_SIZE = 128
+BATCH_SIZE = 256
 EPOCHS = 100
 EARLY_STOP = 10
+os.environ['CUDA_VISIBLE_DEVICES'] = '0'
 
 # ====================================================================================================================
 # Common model code
@@ -53,7 +56,8 @@ def get_batch(fasta_obj, Measurements, indices, batch_size):
     """
     Creates a batch of the input and one-hot encodes the sequences
     """
-    sequence_length = len(fasta_obj.fasta_dict[fasta_obj.fasta_names[0]][0])
+    #sequence_length = len(fasta_obj.fasta_dict[fasta_obj.fasta_names[0]][0])
+    sequence_length = len(fasta_obj.fasta_seqs[1])
 
     # One-hot encode a batch of sequences
     seqs = fasta_obj.one_hot_encode_batch(
@@ -175,7 +179,7 @@ def MotifDBLinearModel():
                   loss_weights=[1, 1],
                   metrics=[Pearson])
 
-    print(model.summary())
+    #print(model.summary())
 
     return model
 
@@ -404,7 +408,7 @@ def MotifDBDeepSTARR():
                   loss_weights=[1, 1],
                   metrics=[Pearson])
 
-    print(model.summary())
+    #print(model.summary())
 
     return model
 
@@ -637,6 +641,7 @@ def train(model, model_type, replicate):
 
     # Save the model and history
     save_model(model_id, model, history, model_output_folder)
+    print(history.history)
 
     # Save plots for performance and loss
     plot_scatterplot(history, 'Dense_2iL_Pearson', 'val_Dense_2iL_Pearson', 'PCC', 'epoch',
@@ -646,7 +651,7 @@ def train(model, model_type, replicate):
 
     plot_scatterplot(history, 'Dense_2iL_loss', 'val_Dense_2iL_loss', 'loss', 'epoch',
                      'Model loss 2iL', model_output_folder + 'Model_' + model_id + '_2iL_loss.png')
-    plot_scatterplot(history, 'Dense_SL_loss', 'val_Dense_SL_loss', 'loss', 'epoch',
+    plot_scatterplot(history, 'Dense_SL_loss', 'val_Dense_SL_loss', 'Dense_2iL_loss', 'epoch',
                      'Model loss SL', model_output_folder + 'Model_' + model_id + '_SL_loss.png')
 
     # Create correlation plots
@@ -656,11 +661,14 @@ def train(model, model_type, replicate):
         model, file_folder + "Sequences_Train.fa", file_folder + "Sequences_activity_Train.txt", model_output_folder + 'Model_' + model_id + "_Train", num_samples_train)
     test_correlation_2il, test_correlation_sl = plot_prediction_vs_actual(
         model, file_folder + "Sequences_Test.fa", file_folder + "Sequences_activity_Test.txt", model_output_folder + 'Model_' + model_id + "_Test", num_samples_test)
-
+    
     # Save correlation information to file
+    print("write to file")
     epochs_total = len(history.history['val_Dense_2iL_Pearson'])
     write_to_file(model_id + "\t" + model_type + "\t" + str(replicate) + "\t" + str(history.history['Dense_2iL_Pearson'][epochs_total-1]) + "\t" + str(history.history['Dense_SL_Pearson'][epochs_total-1]) + "\t" + str(
         history.history['val_Dense_2iL_Pearson'][epochs_total-1]) + "\t" + str(history.history['val_Dense_SL_Pearson'][epochs_total-1]) + "\t" + str(test_correlation_2il) + "\t" + str(test_correlation_sl) + "\n")
+    write_to_file(model_id + "\t" + model_type + "\t" + str(replicate) + "\t" + str(history.history['Dense_2iL_Pearson'][epochs_total-1]) + "\t" + str(
+        history.history['val_Dense_2iL_Pearson'][epochs_total-1]) + "\t" + str(test_correlation_sl) + "\n")
 
 
 def train_motif_db_linear_model(replicate, model_type="MotifDBLinearModel"):
@@ -758,6 +766,35 @@ def plot_prediction_vs_actual(model, fasta_file, activity_file, output_file_pref
         ax=ax)
     plt.savefig(output_file_prefix + '_SL_correlation_depth.png')
     plt.clf()
+    
+    # Plot correlation between predictions
+    correlation_2il_sl = stats.pearsonr(Y_pred[0].squeeze(), Y_pred[1].squeeze())[0]
+    fig, ax = plt.subplots()
+    ax.scatter(Y_pred[0].squeeze(), Y_pred[1].squeeze(), s=1)
+    ax.set_title("2iL vs SL Predictions")
+    ax.set_xlabel('Predicted (2iL)')
+    ax.set_ylabel('Predicted (SL)')
+    at = AnchoredText("PCC:" + str(correlation_2il_sl),
+                      prop=dict(size=15), frameon=True, loc='upper left')
+    at.patch.set_boxstyle("round,pad=0.,rounding_size=0.2")
+    ax.add_artist(at)
+    plt.savefig(output_file_prefix + '_2iL_vs_SL_predictions.png')
+    plt.clf()
+
+    # Plot correlation between measurements
+    correlation_2il_sl = stats.pearsonr(Y[0], Y[1])[0]
+    fig, ax = plt.subplots()
+    ax.scatter(Y[0], Y[1], s=1)
+    ax.set_title("2iL vs SL Measurements")
+    ax.set_xlabel('Measured (2iL)')
+    ax.set_ylabel('Measured (SL)')
+    at = AnchoredText("PCC:" + str(correlation_2il_sl),
+                      prop=dict(size=15), frameon=True, loc='upper left')
+    at.patch.set_boxstyle("round,pad=0.,rounding_size=0.2")
+    ax.add_artist(at)
+    plt.savefig(output_file_prefix + '_2iL_vs_SL_measurements.png')
+    plt.clf()
+
 
     # Plot 2iL correlation
     fig, ax = plt.subplots()

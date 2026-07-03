@@ -102,10 +102,10 @@ class motif_db:
 		self.read_pfm_db(self.pfm_file_path)
 		
 	def read_pfm_db(self, pfm_file_path):
-	    self.motif_db = {}
-	    fh = open(pfm_file_path)
-	    for m in motifs.parse(fh, "jaspar"):
-	        self.motif_db[m.matrix_id] = m
+		self.motif_db = {}
+		fh = open(pfm_file_path)
+		for m in motifs.parse(fh, "jaspar"):
+			self.motif_db[m.matrix_id] = m
 	
 
 def convert_pwms_to_filter(motif):
