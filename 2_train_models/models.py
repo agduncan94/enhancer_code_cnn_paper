@@ -27,6 +27,7 @@ import seaborn as sns
 import random
 from tqdm import tqdm
 from scipy.stats import beta, binom
+from scipy.interpolate import interpn
 
 # ====================================================================================================================
 # Global settings and parameters
@@ -40,13 +41,17 @@ EARLY_STOP = 10
 ALPHABET = "ACGT"
 os.environ['CUDA_VISIBLE_DEVICES'] = '1'
 
+# Update font size by 1.25x
+plt.rcParams.update({'font.size': 15})
+plt.rcParams['figure.constrained_layout.use'] = True
+
 # ====================================================================================================================
 # Common model code
 # ====================================================================================================================
 
 def augment_data(seq):
 	"""Performs reverse complement on sequences"""
-	#return seq if random.randint(0, 1) == 0 else reverse_complement(seq)
+	# return seq if random.randint(0, 1) == 0 else reverse_complement(seq)
 	return seq
 
 def reverse_complement(dna):
@@ -281,7 +286,6 @@ def train(model, model_type, replicate, file_folder, output_folder, sequence_len
 
 def train_deepstarr(replicate, input_dir, output_dir, sequence_length, model_type="DeepSTARR"):
 	model = DeepSTARR(sequence_length)
-	#model = DeepSTARR_variable_length()
 	train(model, model_type, replicate, input_dir, output_dir, sequence_length)
 
 # ====================================================================================================================
@@ -331,6 +335,9 @@ def plot_prediction_vs_actual(model, activity_file, output_file_prefix, num_samp
 	plt.title("2iL Correlation with Density")
 	plt.xlabel('Measured 2iL Activity (Log2FC)')
 	plt.ylabel('Predicted 2iL Activity (Log2FC)')
+	at = AnchoredText(f"PCC:{correlation_2il:.2f}", prop=dict(size=15), frameon=True, loc='upper left')
+	at.patch.set_boxstyle("round,pad=0.,rounding_size=0.2")
+	ax.add_artist(at)
 	plt.savefig(output_file_prefix + '_2iL_correlation_depth.png')
 	plt.savefig(output_file_prefix + '_2iL_correlation_depth.svg', format='svg', dpi=300)
 	plt.clf()
@@ -350,6 +357,10 @@ def plot_prediction_vs_actual(model, activity_file, output_file_prefix, num_samp
 	plt.title("SL Correlation with Density")
 	plt.xlabel('Measured SL Activity (Log2FC)')
 	plt.ylabel('Predicted SL Activity (Log2FC)')
+	
+	at = AnchoredText(f"PCC:{correlation_sl:.2f}", prop=dict(size=15), frameon=True, loc='upper left')
+	at.patch.set_boxstyle("round,pad=0.,rounding_size=0.2")
+	ax.add_artist(at)
 	plt.savefig(output_file_prefix + '_SL_correlation_depth.png')
 	plt.savefig(output_file_prefix + '_SL_correlation_depth.svg', format='svg', dpi=300)
 	plt.clf()
@@ -361,8 +372,7 @@ def plot_prediction_vs_actual(model, activity_file, output_file_prefix, num_samp
 	ax.set_title("2iL vs SL Predictions")
 	ax.set_xlabel('Predicted 2iL Activity (Log2FC)')
 	ax.set_ylabel('Predicted SL Activity (Log2FC)')
-	at = AnchoredText("PCC:" + str(correlation_2il_sl),
-					  prop=dict(size=15), frameon=True, loc='upper left')
+	at = AnchoredText(f"PCC:{correlation_2il_sl:.2f}", prop=dict(size=15), frameon=True, loc='upper left')
 	at.patch.set_boxstyle("round,pad=0.,rounding_size=0.2")
 	ax.add_artist(at)
 	plt.savefig(output_file_prefix + '_2iL_vs_SL_predictions.png')
@@ -376,8 +386,7 @@ def plot_prediction_vs_actual(model, activity_file, output_file_prefix, num_samp
 	ax.set_title("2iL vs SL Measurements")
 	ax.set_xlabel('Measured 2iL Activity (Log2FC)')
 	ax.set_ylabel('Measured SL Activity (Log2FC)')
-	at = AnchoredText("PCC:" + str(correlation_2il_sl),
-					  prop=dict(size=15), frameon=True, loc='upper left')
+	at = AnchoredText(f"PCC:{correlation_2il_sl:.2f}", prop=dict(size=15), frameon=True, loc='upper left')
 	at.patch.set_boxstyle("round,pad=0.,rounding_size=0.2")
 	ax.add_artist(at)
 	plt.savefig(output_file_prefix + '_2iL_vs_SL_measurements.png')
@@ -390,8 +399,7 @@ def plot_prediction_vs_actual(model, activity_file, output_file_prefix, num_samp
 	ax.set_title("2iL Correlation")
 	ax.set_xlabel('Measured 2iL Activity (Log2FC)')
 	ax.set_ylabel('Predicted 2iL Activity (Log2FC)')
-	at = AnchoredText("PCC:" + str(correlation_2il),
-					  prop=dict(size=15), frameon=True, loc='upper left')
+	at = AnchoredText(f"PCC:{correlation_2il:.2f}", prop=dict(size=15), frameon=True, loc='upper left')
 	at.patch.set_boxstyle("round,pad=0.,rounding_size=0.2")
 	ax.add_artist(at)
 	plt.savefig(output_file_prefix + '_2iL_correlation.png')
@@ -404,8 +412,7 @@ def plot_prediction_vs_actual(model, activity_file, output_file_prefix, num_samp
 	ax.set_title("SL Correlation")
 	ax.set_xlabel('Measured SL Activity (Log2FC)')
 	ax.set_ylabel('Predicted SL Activity (Log2FC)')
-	at = AnchoredText("PCC:" + str(correlation_sl),
-					  prop=dict(size=15), frameon=True, loc='upper left')
+	at = AnchoredText(f"PCC:{correlation_sl:.2f}", prop=dict(size=15), frameon=True, loc='upper left')
 	at.patch.set_boxstyle("round,pad=0.,rounding_size=0.2")
 	ax.add_artist(at)
 	plt.savefig(output_file_prefix + '_SL_correlation.png')

@@ -38,8 +38,8 @@ output_folder = sys.argv[3]
 # Define parameters
 alphabet = "ACGT"
 sequence_length = 700
-motif_file = "input/JASPAR2022_CORE_vertebrates_non-redundant_pfms_jaspar.txt"
-important_motif_file = "../3_investigate_motifs/GIA/output/important_motifs_2il.tsv"
+motif_file = "../../input/common/motifs/JASPAR2022_CORE_vertebrates_non-redundant_pfms_jaspar.txt"
+important_motif_file = "../../3_investigate_motifs/GIA/output_deepstarr_500/important_motifs_2il.tsv"
 relative_score_cutoff = 0.8
 #important_motif_file = "../4_investigate_motif_interactions/deepstarr.important.motifs.jaspar.2022.txt"
 #important_motif_file = "./tf_modisco_2il_motifs.tsv"
@@ -95,7 +95,7 @@ def scan_sequences_for_motif_match(sequences, motif):
 	locs = []
 	for seq in sequences:
 		seq = seq.upper()
-		seq = dinucleotide_shuffle(seq)
+		# seq = dinucleotide_shuffle(seq)
 		striped_seq = lightmotif.stripe(seq)
 		max_score, max_score_loc, rel_score = get_max_score(motif, striped_seq)
 		scores.append(max_score)

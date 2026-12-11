@@ -7,6 +7,7 @@
 # ====================================================================================================================
 # Imports
 # ====================================================================================================================
+
 import numpy as np
 import shap
 import tensorflow as tf
@@ -16,24 +17,31 @@ from tensorflow.keras.models import Model
 import sys
 import os
 from Bio import SeqIO
+import random
 
 # ====================================================================================================================
 # Global settings and parameters
 # ====================================================================================================================
 
 # Get command line arguments
-model_path_prefix = sys.argv[1] # "/mnt/e/deep_learning/deep_learning/mesc_700bp_deepstarr/build_model/deepstarr_default_params_700bp_attempt_1/model_output/Model_DeepSTARR"
-output_folder = sys.argv[2] # "./output/3_investigate_motifs/1_identify_important_motifs/"
+model_path_prefix = sys.argv[1]
+output_folder = sys.argv[2]
 peaks_2il_path = sys.argv[3]
 peaks_sl_path = sys.argv[4]
+
 alphabet = "ACGT"
 seq_length = 700
 
 # Create folders
 os.makedirs(output_folder, exist_ok=True)
+os.makedirs(os.path.join(output_folder, "2iL_modisco_results"), exist_ok=True)
+os.makedirs(os.path.join(output_folder, "SL_modisco_results"), exist_ok=True)
 
 # Set GPU ID
 os.environ["CUDA_VISIBLE_DEVICES"] = '0'
+
+# Set seed
+random.seed(42)
 
 # Get start time
 start_time = tf.timestamp()
@@ -133,12 +141,12 @@ def run_pipeline(dna_sequences, condition, keras_model, output_index):
     shap_values = np.transpose(shap_values, (0, 2, 1))
     
     # Save one-hot encoded sequences
-    ohe_path = os.path.join(output_folder, f"{condition}_onehot.npz")
+    ohe_path = os.path.join(output_folder, f"{condition}_modisco_results", f"{condition}_onehot.npz")
     np.savez_compressed(ohe_path, X_input)
     print(f"Saved one-hot encoded sequences to {ohe_path}")
     
     # Save SHAP scores
-    shap_path = os.path.join(output_folder, f"{condition}_shap_scores.npz")
+    shap_path = os.path.join(output_folder, f"{condition}_modisco_results", f"{condition}_shap_scores.npz")
     np.savez_compressed(shap_path, shap_values)
     print(f"Saved SHAP values to {shap_path}")
 

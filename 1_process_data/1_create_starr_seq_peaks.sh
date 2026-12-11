@@ -10,7 +10,7 @@ output_dir=$2
 no_resize=$3
 
 reference_genome="../input/common/mm10.genome"
-cpu_count=14
+cpu_count=32
 
 # Make temporary directory
 tmp_dir="${output_dir}/tmp"

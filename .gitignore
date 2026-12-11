@@ -3,3 +3,4 @@
 **/input*/
 **/__pycache__/
 *.tar.gz
+**/deepstarr/

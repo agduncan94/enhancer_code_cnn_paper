@@ -8,6 +8,7 @@
 # ====================================================================================================================
 # Imports
 # ====================================================================================================================
+
 import matplotlib.colors as mcolors
 from keras.models import model_from_json
 from Bio import SeqIO
@@ -23,16 +24,18 @@ import tensorflow as tf
 import sys
 from tqdm import tqdm
 from adjustText import adjust_text
+import matplotlib.patheffects as path_effects
+from matplotlib.ticker import MultipleLocator
 
 # ====================================================================================================================
 # Global settings and parameters
 # ====================================================================================================================
 
 # Get command line arguments
-model_path_prefix = sys.argv[1] # "/mnt/e/deep_learning/deep_learning/mesc_700bp_deepstarr/build_model/deepstarr_default_params_700bp_attempt_1/model_output/Model_DeepSTARR"
-num_sequences_per_motif = int(sys.argv[2]) # 100
-output_folder = sys.argv[3] # "./output/3_investigate_motifs/1_identify_important_motifs/"
-motif_db_path = sys.argv[4] # "./input/jaspar.2022.core.vertebrate.consensus.sequences.tsv"
+model_path_prefix = sys.argv[1]
+num_sequences_per_motif = int(sys.argv[2])
+output_folder = sys.argv[3]
+motif_db_path = sys.argv[4]
 
 # Create folders
 fasta_path = output_folder + "fastas/"
@@ -49,9 +52,13 @@ os.makedirs(svg_path, exist_ok=True)
 alphabet = "ACGT"
 background_sequence_path = fasta_path + "background.sequence.fa"
 seq_len = 700
+create_figures = False
 
 # Set GPU ID
 os.environ["CUDA_VISIBLE_DEVICES"] = '0'
+
+# Set seed
+random.seed(42)
 
 # Get start time
 start_time = tf.timestamp()
@@ -95,15 +102,17 @@ def one_hot_encode(seqs, standardize=None):
     one_hot_data = np.array(one_hot_data)
     return one_hot_data
 
-def predict_activity(seqs):
+def predict_activity(seqs, keras_model):
     """Predict the values of the given sequences"""
     seqs_oh = one_hot_encode(seqs)
     X = np.nan_to_num(seqs_oh)
     X_reshaped = X.reshape((X.shape[0], X.shape[1], X.shape[2]))
     Y_pred = keras_model.predict(X_reshaped)
-    return Y_pred
+    flat_list = [arr.ravel().tolist() for arr in Y_pred]
+    return flat_list
 
-def create_background_sequences():
+
+def create_background_sequences(keras_model):
     """Create background sequences to insert motif consensus into and return predicted sequences"""
     letters = list(alphabet)
 
@@ -126,9 +135,9 @@ def create_background_sequences():
             f.write("%s\n" % item)
 
     # Predict with model
-    return predict_activity(sequences)
+    return predict_activity(sequences, keras_model)
 
-def create_sequences_with_motif(motif_id, consensus):
+def create_sequences_with_motif(motif_id, consensus, keras_model):
     """Create sequences with the motif consensus and scrambled motif inserted"""
     motif_sequences = []
     scrambled_motif_sequences = []
@@ -146,7 +155,7 @@ def create_sequences_with_motif(motif_id, consensus):
         position = randint(0, len(sequence) - len(consensus))
 
         # Choose the middle position
-        #position = int(len(sequence) / 2)
+        # position = int(len(sequence) / 2)
 
         # Insert motif into sequence at random position
         altered_sequence = insert_tfbs_into_sequence_at_pos(
@@ -160,7 +169,7 @@ def create_sequences_with_motif(motif_id, consensus):
         scrambled_motif_sequences.append(altered_sequence)
 
     # Predict with model
-    return predict_activity(motif_sequences), predict_activity(scrambled_motif_sequences)
+    return predict_activity(motif_sequences, keras_model), predict_activity(scrambled_motif_sequences, keras_model)
 
 def plot_motif_activity(motif_id, motif_name, consensus, Y_pred_motifs, Y_pred_scrambled, Y_pred_background):
     """Plot the predicted activity for the three sets of sequences"""
@@ -175,27 +184,18 @@ def plot_motif_activity(motif_id, motif_name, consensus, Y_pred_motifs, Y_pred_s
                                   ['Background\nOnly'] * num_sequences_per_motif]).flatten()
     activity_df = pd.DataFrame(
         {'Y_pred_2il': combined_pred_2il_col, 'Y_pred_sl': combined_pred_sl_col, 'Type': combined_type_col})
+
+    for condition in ['2il', 'sl']:
+        ax = sns.boxplot(x='Type', y='Y_pred_' + condition, data=activity_df, hue='Type')
+        ax.set_title(motif_name)
+        ax.set_xlabel('Type')
+        ax.set_ylabel('Predicted enhancer\nactivity (' + condition.upper() + ')')
+        plt.savefig(png_path + motif_id + "_" +
+                    motif_name.replace('::', '-') + "_" + condition + ".png", format='png')
+        plt.savefig(svg_path + motif_id + "_" +
+                    motif_name.replace('::', '-') + "_" + condition + ".svg", format='svg', dpi=300)
+        plt.clf()
     
-    ax = sns.boxplot(x='Type', y='Y_pred_2il', data=activity_df, hue='Type')
-    ax.set_title(motif_name)
-    ax.set_xlabel('Type')
-    ax.set_ylabel('Predicted enhancer\nactivity (2iL)')
-    plt.savefig(png_path + motif_id + "_" +
-                motif_name.replace('::', '-') + "_2il.png", format='png')
-    plt.savefig(svg_path + motif_id + "_" +
-                motif_name.replace('::', '-') + "_2il.svg", format='svg', dpi=300)
-    plt.clf()
-
-    ax = sns.boxplot(x='Type', y='Y_pred_sl', data=activity_df, hue='Type')
-    ax.set_title(motif_name)
-    ax.set_xlabel('Type')
-    ax.set_ylabel('Predicted enhancer\nactivity (SL)')
-    plt.savefig(png_path + motif_id + "_" +
-                motif_name.replace('::', '-') + "_sl.png", format='png')
-    plt.savefig(svg_path + motif_id + "_" +
-                motif_name.replace('::', '-') + "_sl.svg", format='svg', dpi=300)
-    plt.clf()
-
 def insert_tfbs_into_sequence_at_pos(seq, consensus, pos):
     """Inserts a consensus sequence into a sequence at a given position"""
     return seq[0:pos] + consensus + seq[pos + len(consensus):len(seq)]
@@ -213,322 +213,458 @@ def cohen_d(x, y):
     dof = nx + ny - 2
     return (np.mean(x) - np.mean(y)) / np.sqrt(((nx-1)*np.std(x, ddof=1) ** 2 + (ny-1)*np.std(y, ddof=1) ** 2) / dof)
 
-def calculate_effect_size(pred_sequence_activity, pred_background_activity, pos):
+def calculate_effect_size(pred_sequence_activity, pred_background_activity, pos, motif_df):
     motif_vs_background_cd = cohen_d(
         pred_sequence_activity[pos], pred_background_activity[pos])
     
     # Perform significance test
-    test_type = 'less'
-    if motif_vs_background_cd > 0:
-        test_type = 'greater'
-    else:
-        test_type = 'less'
+    test_type = 'two-sided'
     
     test_stat, pval = stats.wilcoxon(np.array(pred_sequence_activity[pos]).flatten(),
                                      np.array(pred_background_activity[pos]).flatten(), alternative=test_type)
 
     return motif_vs_background_cd, pval, pval * len(motif_df)
 
+def plot_volcano_plot2(
+    result,
+    condition,
+    x_col,
+    y_col,
+    title,
+    x_label,
+    y_label,
+    png_file,
+    svg_file,
+    labels=None,
+    left_xlim=(-0.65, 2.65),
+    right_xlim=(5.4, 8.1),
+):
+    """Plots a broken-x-axis volcano plot with ringed highlight markers and class-colored labels."""
+    ctrl_col = f"control_cd_{condition}"
+    ctrl_pval_col = f"adj_p_val_control_vs_bg_{condition}"
+    type_col = f"type_{condition}"
+
+    plot_df = result.copy()
+    plot_df["_y"] = -np.log10(np.clip(plot_df[y_col].astype(float), 1e-300, 1.0))
+    plot_df["_x"] = plot_df[x_col].astype(float)
+
+    ctrl_min = plot_df[ctrl_col].min()
+    ctrl_max = plot_df[ctrl_col].max()
+
+    repressors = plot_df[
+        (plot_df["_x"] <= ctrl_min)
+        & (plot_df[y_col] <= 0.01)
+        & (plot_df[ctrl_pval_col] > 0.01)
+    ]
+    activators = plot_df[
+        (plot_df["_x"] >= ctrl_max)
+        & (plot_df[y_col] <= 0.01)
+        & (plot_df[ctrl_pval_col] > 0.01)
+    ]
+    not_sig = plot_df.drop(index=repressors.index.union(activators.index))
+
+    with plt.rc_context({"figure.constrained_layout.use": False}):
+        width_ratios = [3.6, 1.15]
+        fig, (ax_left, ax_right) = plt.subplots(
+            1,
+            2,
+            sharey=True,
+            figsize=(8.0, 6.2),
+            gridspec_kw={"width_ratios": width_ratios, "wspace": 0.06},
+        )
+        fig.subplots_adjust(left=0.12, right=0.97, top=0.88, bottom=0.15)
+
+        for ax in (ax_left, ax_right):
+            ax.scatter(
+                not_sig["_x"],
+                not_sig["_y"],
+                s=22,
+                label="Not significant",
+                edgecolors="black",
+                linewidths=0.6,
+                color="gainsboro",
+                alpha=0.70,
+                zorder=1,
+            )
+            ax.scatter(
+                repressors["_x"],
+                repressors["_y"],
+                s=26,
+                label="Repressors",
+                color="tab:cyan",
+                edgecolors="black",
+                linewidths=0.7,
+                zorder=3,
+            )
+            ax.scatter(
+                activators["_x"],
+                activators["_y"],
+                s=26,
+                label="Activators",
+                color="tab:red",
+                edgecolors="black",
+                linewidths=0.7,
+                zorder=3,
+            )
+            ax.axhline(2, color="darkgrey", linestyle="--", zorder=0)
+
+        ax_left.axvline(ctrl_min, color="darkgrey", linestyle="--", zorder=0)
+        ax_left.axvline(ctrl_max, color="darkgrey", linestyle="--", zorder=0)
+
+        ax_left.set_xlim(*left_xlim)
+        ax_right.set_xlim(*right_xlim)
+        ax_left.set_ylim(-2.5, plot_df["_y"].max() * 1.14)
+
+        ax_left.xaxis.set_major_locator(MultipleLocator(1.0))
+        ax_right.xaxis.set_major_locator(MultipleLocator(1.0))
+
+        ax_left.spines["right"].set_visible(False)
+        ax_right.spines["left"].set_visible(False)
+        ax_left.yaxis.tick_left()
+        ax_right.tick_params(axis="y", which="both", left=False, labelleft=False)
+
+        # Equal-angle diagonal break ticks on inner spines
+        for ax, side in [(ax_left, 1.0), (ax_right, 0.0)]:
+            for y_pos in (0.0, 1.0):
+                ax.plot(
+                    [side],
+                    [y_pos],
+                    transform=ax.transAxes,
+                    marker=(2, 0, -35),
+                    markersize=10,
+                    linestyle="none",
+                    color="black",
+                    markeredgewidth=1.2,
+                    clip_on=False,
+                    zorder=6,
+                )
+
+        if labels is not None:
+            sub_labels = (
+                plot_df[plot_df["name"].isin(labels) & (plot_df[type_col] != "Neutral")]
+                .sort_values(by=["_y", "_x"], ascending=[False, False])
+                .drop_duplicates(subset=["name"])
+            )
+
+            fig.canvas.draw()
+
+            for ax, (xmin, xmax) in [(ax_left, left_xlim), (ax_right, right_xlim)]:
+                panel_rows = sub_labels[
+                    (sub_labels["_x"] >= xmin) & (sub_labels["_x"] <= xmax)
+                ]
+                if panel_rows.empty:
+                    continue
+
+                # Draw crisp outer ring around each highlighted motif
+                ax.scatter(
+                    panel_rows["_x"],
+                    panel_rows["_y"],
+                    s=65,
+                    facecolors="none",
+                    edgecolors="black",
+                    linewidths=1.3,
+                    zorder=4,
+                )
+
+                panel_points = plot_df[
+                    (plot_df["_x"] >= xmin) & (plot_df["_x"] <= xmax)
+                ]
+                all_x = panel_points["_x"].tolist()
+                all_y = panel_points["_y"].tolist()
+
+                texts = []
+                for _, row in panel_rows.iterrows():
+                    txt_color = (
+                        "#8B0000" if row[type_col] == "Activator" else "#005F73"
+                    )
+                    txt = ax.text(
+                        row["_x"],
+                        row["_y"],
+                        row["name"],
+                        fontsize=10.5,
+                        fontweight="bold",
+                        color=txt_color,
+                        zorder=5,
+                    )
+                    txt.set_path_effects([
+                        path_effects.Stroke(linewidth=2.8, foreground="white"),
+                        path_effects.Normal(),
+                    ])
+                    texts.append(txt)
+
+                adjust_text(
+                    texts,
+                    x=all_x,
+                    y=all_y,
+                    ax=ax,
+                    arrowprops=dict(
+                        arrowstyle="-",
+                        color="#333333",
+                        lw=0.9,
+                        shrinkA=0,
+                        shrinkB=4,
+                    ),
+                    expand_points=(1.7, 1.9),
+                    expand_text=(1.35, 1.6),
+                )
+
+        ax_left.set_ylabel(y_label)
+        ax_left.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=11.5)
+        fig.suptitle(title, y=0.95, fontsize=16)
+        fig.supxlabel(x_label, y=0.04, fontsize=14)
+
+        fig.savefig(png_file, bbox_inches="tight", dpi=300)
+        fig.savefig(svg_file, format="svg", bbox_inches="tight", dpi=300)
+        plt.close(fig)
+
+def plot_volcano_plot(result, condition, x_col, y_col, title, x_label, y_label, png_file, svg_file, labels=None):
+    """Plots a volcano plot for the given result dataframe"""
+    fig = plt.figure(figsize=(6, 6))
+    plt.scatter(x=result[x_col], y=result[y_col].apply(
+        lambda x: -np.log10(x)), s=20, label="Not significant", edgecolors="black", color="gainsboro")
+
+    # Highlight activators and repressors
+    repressors = result[(result[x_col] <= min(result[f'control_cd_{condition}'])) & (result[y_col]
+                                                                    <= 0.01) & (result[f'adj_p_val_control_vs_bg_{condition}'] > 0.01)]
+    activators = result[(result[x_col] >= max(result[f'control_cd_{condition}'])) & (result[y_col]
+                                                                    <= 0.01) & (result[f'adj_p_val_control_vs_bg_{condition}'] > 0.01)]
+
+    plt.scatter(x=repressors[x_col], y=repressors[y_col].apply(
+        lambda x: -np.log10(x)), s=20, label="Repressors", color="tab:cyan", edgecolors="black")
+    plt.scatter(x=activators[x_col], y=activators[y_col].apply(
+        lambda x: -np.log10(x)), s=20, label="Activators", color="tab:red", edgecolors="black")
+
+    if labels is not None:
+        texts = []
+
+        for i, row in result.iterrows():
+            if row['name'] in labels and row[f'type_{condition}'] != 'Neutral':
+                texts.append(plt.text(row[x_col], -np.log10(row[y_col]), row['name'], fontsize=14, zorder=5, bbox=dict(facecolor='white', alpha=0.5, edgecolor='none'), ha="right"))
+        adjust_text(texts, arrowprops=dict(arrowstyle='->', color='black', lw=1.2, shrinkA=0, shrinkB=5), expand_points=(1.8, 2), expand_text=(1.4, 1.6))
+
+    plt.xlabel(x_label)
+    plt.ylabel(y_label)
+    plt.title(title)
+    plt.axhline(2, color="darkgrey", linestyle="--")
+    plt.axvline(min(result[f'control_cd_{condition}']), color="darkgrey", linestyle="--")
+    plt.axvline(max(result[f'control_cd_{condition}']), color="darkgrey", linestyle="--")
+    plt.legend()
+
+    plt.savefig(png_file)
+    plt.savefig(svg_file, format='svg', dpi=300)
+    plt.clf()
+
+def plot_scatterplot(result, condition, x_col, y_col, title, x_label, y_label, png_file, svg_file):
+    """Plots a scatterplot for the given result dataframe"""
+    fig = plt.figure(figsize=(6, 6))
+    plt.scatter(x=result[x_col], y=result[y_col], s=20, label="Not significant", edgecolors="black", color="gainsboro")
+
+    # Highlight activators and repressors
+    repressors = result[(result[x_col] <= min(result[f'control_cd_{condition}'])) & (result[f'adj_p_val_motif_vs_bg_{condition}']
+                                                                    <= 0.01) & (result[f'adj_p_val_control_vs_bg_{condition}'] > 0.01)]
+    activators = result[(result[x_col] >= max(result[f'control_cd_{condition}'])) & (result[f'adj_p_val_motif_vs_bg_{condition}']
+                                                                    <= 0.01) & (result[f'adj_p_val_control_vs_bg_{condition}'] > 0.01)]
+
+    plt.scatter(x=repressors[x_col], y=repressors[y_col], s=20, label="Repressors", color="tab:cyan", edgecolors="black")
+    plt.scatter(x=activators[x_col], y=activators[y_col], s=20, label="Activators", color="tab:red", edgecolors="black")
+
+    plt.xlabel(x_label)
+    plt.ylabel(y_label)
+    plt.title(title)
+    plt.axhline(0, color="darkgrey", linestyle="--")
+    plt.axvline(0, color="darkgrey", linestyle="--")
+    plt.legend()
+
+    plt.savefig(png_file)
+    plt.savefig(svg_file, format='svg', dpi=300)
+    plt.clf()
+
 # ====================================================================================================================
 # Main code
 # ====================================================================================================================
 
-output_file = output_folder + '/' + 'motif_effect_size.tsv'
+def main():
+    output_file = output_folder + '/' + 'motif_effect_size.tsv'
 
-# Skip if output file already exists
-if not os.path.exists(output_file):
-    print("Calculating motif effect sizes...")
-    # Load keras model
-    keras_model = model_from_json(open(model_path_prefix + '.json').read())
-    keras_model.load_weights(model_path_prefix + '.h5')
+    # Skip if output file already exists
+    if not os.path.exists(output_file):
+        print("Calculating motif effect sizes...")
+        # Load keras model
+        keras_model = model_from_json(open(model_path_prefix + '.json').read())
+        keras_model.load_weights(model_path_prefix + '.h5')
 
-    # Create background sequences to insert motifs into
-    pred_background_activity = create_background_sequences()
+        # Create background sequences to insert motifs into
+        pred_background_activity = create_background_sequences(keras_model)
 
-    # Load the motif database
-    motif_df = pd.read_csv(motif_db_path, sep='\t')
+        # Load the motif database
+        motif_df = pd.read_csv(motif_db_path, sep='\t')
 
-    # Columns for Cohen's D file
-    name_col = []
-    id_col = []
-    motif_vs_background_col_2il = []
-    motif_vs_background_col_sl = []
-    scrambled_motif_vs_background_col_2il = []
-    scrambled_motif_vs_background_col_sl = []
-    motif_vs_background_pval_col_2il = []
-    motif_vs_background_pval_col_sl = []
-    scrambled_motif_vs_background_pval_col_2il = []
-    scrambled_motif_vs_background_pval_col_sl = []
-    motif_vs_background_adj_pval_col_2il = []
-    motif_vs_background_adj_pval_col_sl = []
-    scrambled_motif_vs_background_adj_pval_col_2il = []
-    scrambled_motif_vs_background_adj_pval_col_sl = []
+        # motif_df = motif_df.head(10)
 
-    # Perform importance analysis on each motif from the database
-    pbar = tqdm(motif_df.itertuples(), total=len(motif_df), desc="Processing motifs")
-    for row in pbar:
-        # Get motif info
-        motif_id = row.motif_id
-        motif_name = row.name
-        consensus = row.consensus.upper()
+        # Columns for Cohen's D file
+        name_col = []
+        id_col = []
+        motif_vs_background_col_2il = []
+        motif_vs_background_col_sl = []
+        scrambled_motif_vs_background_col_2il = []
+        scrambled_motif_vs_background_col_sl = []
+        motif_vs_background_pval_col_2il = []
+        motif_vs_background_pval_col_sl = []
+        scrambled_motif_vs_background_pval_col_2il = []
+        scrambled_motif_vs_background_pval_col_sl = []
+        motif_vs_background_adj_pval_col_2il = []
+        motif_vs_background_adj_pval_col_sl = []
+        scrambled_motif_vs_background_adj_pval_col_2il = []
+        scrambled_motif_vs_background_adj_pval_col_sl = []
 
-        # Set pbar
-        pbar.set_description(f"Processing motif: {motif_name} ({motif_id})")
+        # Perform importance analysis on each motif from the database
+        pbar = tqdm(motif_df.itertuples(), total=len(motif_df), desc="Processing motifs")
+        for row in pbar:
+            # Get motif info
+            motif_id = row.motif_id
+            motif_name = row.name
+            consensus = row.consensus.upper()
 
-        name_col.append(motif_name)
-        id_col.append(motif_id)
+            # Set pbar
+            pbar.set_description(f"Processing motif: {motif_name} ({motif_id})")
 
-        # Create sequences by inserting the consensus motif (and scrambled) into the background sequences
-        pred_sequence_activity, pred_sequence_scrambled_activity = create_sequences_with_motif(
-            motif_id, consensus)
+            name_col.append(motif_name)
+            id_col.append(motif_id)
+
+            # Create sequences by inserting the consensus motif (and scrambled) into the background sequences
+            pred_sequence_activity, pred_sequence_scrambled_activity = create_sequences_with_motif(
+                motif_id, consensus, keras_model)
+            
+            # Plot the predicted activity of the motif vs scrambled vs background
+            if create_figures:
+                plot_motif_activity(motif_id, motif_name, consensus, pred_sequence_activity,
+                                    pred_sequence_scrambled_activity, pred_background_activity)
+            
+            # Get 2iL effect sizes and pvalues
+            motif_vs_background_cd_2il, pval, adj_pval = calculate_effect_size(pred_sequence_activity, pred_background_activity, 0, motif_df)
+            motif_vs_background_pval_col_2il.append(pval)
+            motif_vs_background_adj_pval_col_2il.append(pval * len(motif_df))
+            motif_vs_background_col_2il.append(motif_vs_background_cd_2il)
+            
+            scrambled_motif_vs_background_cd_2il, pval, adj_pval = calculate_effect_size(pred_sequence_scrambled_activity, pred_background_activity, 0, motif_df)
+            scrambled_motif_vs_background_pval_col_2il.append(pval)
+            scrambled_motif_vs_background_adj_pval_col_2il.append(pval * len(motif_df))
+            scrambled_motif_vs_background_col_2il.append(scrambled_motif_vs_background_cd_2il)
+
+            # Get SL effect sizes and pvalues
+            motif_vs_background_cd_sl, pval, adj_pval = calculate_effect_size(pred_sequence_activity, pred_background_activity, 1, motif_df)
+            motif_vs_background_pval_col_sl.append(pval)
+            motif_vs_background_adj_pval_col_sl.append(pval * len(motif_df))
+            motif_vs_background_col_sl.append(motif_vs_background_cd_sl)
+            
+            scrambled_motif_vs_background_cd_sl, pval, adj_pval = calculate_effect_size(pred_sequence_scrambled_activity, pred_background_activity, 1, motif_df)
+            scrambled_motif_vs_background_pval_col_sl.append(pval)
+            scrambled_motif_vs_background_adj_pval_col_sl.append(pval * len(motif_df))
+            scrambled_motif_vs_background_col_sl.append(scrambled_motif_vs_background_cd_sl)
+            
+        # Save effect size results to file
+        motifs_cohen_d = pd.DataFrame(list(zip(id_col, name_col, motif_vs_background_col_2il, motif_vs_background_col_sl, scrambled_motif_vs_background_col_2il, scrambled_motif_vs_background_col_sl,
+                                            motif_vs_background_pval_col_2il, motif_vs_background_pval_col_sl, motif_vs_background_adj_pval_col_2il, motif_vs_background_adj_pval_col_sl,
+                                            scrambled_motif_vs_background_pval_col_2il, scrambled_motif_vs_background_pval_col_sl, scrambled_motif_vs_background_adj_pval_col_2il, scrambled_motif_vs_background_adj_pval_col_sl)),
+                                            columns=['motif_id', 'name', 'motif_cd_2il', 'motif_cd_sl', 'control_cd_2il', 'control_cd_sl', 'p_val_motif_vs_bg_2il', 'p_val_motif_vs_bg_sl', 'adj_p_val_motif_vs_bg_2il', 'adj_p_val_motif_vs_bg_sl',
+                                                        'p_val_control_vs_bg_2il', 'p_val_control_vs_bg_sl', 'adj_p_val_control_vs_bg_2il', 'adj_p_val_control_vs_bg_sl'])
+        motif_name_df = pd.read_csv(motif_db_path, sep='\t')
+        result = pd.merge(motif_name_df, motifs_cohen_d,
+                        how="inner", on=["motif_id", "motif_id"])
         
-        # Plot the predicted activity of the motif vs scrambled vs background
-        plot_motif_activity(motif_id, motif_name, consensus, pred_sequence_activity,
-                            pred_sequence_scrambled_activity, pred_background_activity)
-        
-        # Get 2iL effect sizes and pvalues
-        motif_vs_background_cd_2il, pval, adj_pval = calculate_effect_size(pred_sequence_activity, pred_background_activity, 0)
-        motif_vs_background_pval_col_2il.append(pval)
-        motif_vs_background_adj_pval_col_2il.append(pval * len(motif_df))
-        motif_vs_background_col_2il.append(motif_vs_background_cd_2il)
-        
-        scrambled_motif_vs_background_cd_2il, pval, adj_pval = calculate_effect_size(pred_sequence_scrambled_activity, pred_background_activity, 0)
-        scrambled_motif_vs_background_pval_col_2il.append(pval)
-        scrambled_motif_vs_background_adj_pval_col_2il.append(pval * len(motif_df))
-        scrambled_motif_vs_background_col_2il.append(scrambled_motif_vs_background_cd_2il)
+        # Drop name_y
+        result = result.drop(columns=['name_y'])
 
-        # Get SL effect sizes and pvalues
-        motif_vs_background_cd_sl, pval, adj_pval = calculate_effect_size(pred_sequence_activity, pred_background_activity, 1)
-        motif_vs_background_pval_col_sl.append(pval)
-        motif_vs_background_adj_pval_col_sl.append(pval * len(motif_df))
-        motif_vs_background_col_sl.append(motif_vs_background_cd_sl)
-        
-        scrambled_motif_vs_background_cd_sl, pval, adj_pval = calculate_effect_size(pred_sequence_scrambled_activity, pred_background_activity, 1)
-        scrambled_motif_vs_background_pval_col_sl.append(pval)
-        scrambled_motif_vs_background_adj_pval_col_sl.append(pval * len(motif_df))
-        scrambled_motif_vs_background_col_sl.append(scrambled_motif_vs_background_cd_sl)
-        
-    # Save effect size results to file
-    motifs_cohen_d = pd.DataFrame(list(zip(id_col, name_col, motif_vs_background_col_2il, motif_vs_background_col_sl, scrambled_motif_vs_background_col_2il, scrambled_motif_vs_background_col_sl,
-                                        motif_vs_background_pval_col_2il, motif_vs_background_pval_col_sl, motif_vs_background_adj_pval_col_2il, motif_vs_background_adj_pval_col_sl,
-                                        scrambled_motif_vs_background_pval_col_2il, scrambled_motif_vs_background_pval_col_sl, scrambled_motif_vs_background_adj_pval_col_2il, scrambled_motif_vs_background_adj_pval_col_sl)),
-                                        columns=['motif_id', 'name', 'motif_cd_2il', 'motif_cd_sl', 'control_cd_2il', 'control_cd_sl', 'p_val_motif_vs_bg_2il', 'p_val_motif_vs_bg_sl', 'adj_p_val_motif_vs_bg_2il', 'adj_p_val_motif_vs_bg_sl',
-                                                    'p_val_control_vs_bg_2il', 'p_val_control_vs_bg_sl', 'adj_p_val_control_vs_bg_2il', 'adj_p_val_control_vs_bg_sl'])
-    motif_name_df = pd.read_csv(motif_db_path, sep='\t')
-    result = pd.merge(motif_name_df, motifs_cohen_d,
-                    how="inner", on=["motif_id", "motif_id"])
-    
-    # Drop name_y
-    result = result.drop(columns=['name_y'])
+        # Rename name_x to name
+        result = result.rename(columns={'name_x': 'name'})
 
-    # Rename name_x to name
-    result = result.rename(columns={'name_x': 'name'})
+        # Save to file
+        for condition in ["2il", "sl"]:
+            result[f"type_{condition}"] = "Neutral"
+            result.loc[(result[f'motif_cd_{condition}'] <= min(result[f'control_cd_{condition}'])) & (result[f'adj_p_val_motif_vs_bg_{condition}'] <= 0.01) & (result[f'adj_p_val_control_vs_bg_{condition}'] > 0.01), f'type_{condition}'] = 'Repressor'
+            result.loc[(result[f'motif_cd_{condition}'] >= max(result[f'control_cd_{condition}'])) & (result[f'adj_p_val_motif_vs_bg_{condition}'] <= 0.01) & (result[f'adj_p_val_control_vs_bg_{condition}'] > 0.01), f'type_{condition}'] = 'Activator'
+            important_motifs = result[result[f'type_{condition}'] != 'Neutral'][['motif_id', 'name', 'consensus']]
+            important_motifs.to_csv(output_folder + '/' + f'important_motifs_{condition}.tsv', sep='\t', index=False)
 
-    # Set the type for 2iL
-    result['type_2il'] = 'Neutral'
-    result.loc[(result['motif_cd_2il'] <= min(result['control_cd_2il'])) & (result['adj_p_val_motif_vs_bg_2il']
-                                                                    <= 0.01) & (result['adj_p_val_control_vs_bg_2il'] > 0.01), 'type_2il'] = 'Repressor'
+        result.to_csv(output_file, sep='\t', index=False)
+    else:
+        print("Motif effect sizes already calculated. Loading from file...")
+        result = pd.read_csv(output_file, sep='\t')
 
-    result.loc[(result['motif_cd_2il'] >= max(result['control_cd_2il'])) & (result['adj_p_val_motif_vs_bg_2il']
-                                                                    <= 0.01) & (result['adj_p_val_control_vs_bg_2il'] > 0.01), 'type_2il'] = 'Activator'
+    highlight_motifs = [
+        "TP53",
+        "TP63",
+        "TP73",
+        "POU2F1::SOX2",
+        "Pou5f1::Sox2",
+        "SOX2",
+        "NANOG",
+        "KLF4",
+        "ESRRB",
+        "TCFCP2L1",
+        "NFIX",
+        "NFIC",
+        "NFIA",
+        "REST",
+    ]
 
-    # Set the type for SL
-    result['type_sl'] = 'Neutral'
-    result.loc[(result['motif_cd_sl'] <= min(result['control_cd_sl'])) & (result['adj_p_val_motif_vs_bg_sl']
-                                                                    <= 0.01) & (result['adj_p_val_control_vs_bg_sl'] > 0.01), 'type_sl'] = 'Repressor'
+    # Create 2iL volcano plot
+    plot_volcano_plot2(
+        result,
+        "2il",
+        "motif_cd_2il",
+        "adj_p_val_motif_vs_bg_2il",
+        "STARR-seq 2iL Enhancers",
+        "Motif Effect Size (Cohen's d)",
+        "-log10(adjusted p-value)",
+        png_path + "motif_deep_starr_volcano_plot_2il.png",
+        svg_path + "motif_deep_starr_volcano_plot_2il.svg",
+        labels=highlight_motifs,
+    )
 
-    result.loc[(result['motif_cd_sl'] >= max(result['control_cd_sl'])) & (result['adj_p_val_motif_vs_bg_sl']
-                                                                    <= 0.01) & (result['adj_p_val_control_vs_bg_sl'] > 0.01), 'type_sl'] = 'Activator'
-    result.to_csv(output_folder + '/' +
-                'motif_effect_size.tsv', sep='\t', index=False)
+    # Create SL volcano plot
+    plot_volcano_plot2(
+        result,
+        "sl",
+        "motif_cd_sl",
+        "adj_p_val_motif_vs_bg_sl",
+        "STARR-seq SL Enhancers",
+        "Motif Effect Size (Cohen's d)",
+        "-log10(adjusted p-value)",
+        png_path + "motif_deep_starr_volcano_plot_sl.png",
+        svg_path + "motif_deep_starr_volcano_plot_sl.svg",
+        labels=highlight_motifs,
+    )
 
-    # Create a TSV for important 2iL motifs using columns motif_id, name, and consensus
-    important_motifs_2il = result[result['type_2il'] != 'Neutral'][['motif_id', 'name', 'consensus']]
-    important_motifs_2il.to_csv(output_folder + '/' +
-                                'important_motifs_2il.tsv', sep='\t', index=False)
-    
-    # Create a TSV for important SL motifs using columns motif_id, name, and consensus
-    important_motifs_sl = result[result['type_sl'] != 'Neutral'][['motif_id', 'name', 'consensus']]
-    important_motifs_sl.to_csv(output_folder + '/' +
-                                'important_motifs_sl.tsv', sep='\t', index=False)
+    # Create 2iL volcano plot
+    # plot_volcano_plot(result, "2il", 'motif_cd_2il', 'adj_p_val_motif_vs_bg_2il', 'STARR-seq 2iL Enhancers', "Motif Effect Size\n(Log2 Cohen's D)", "-log10 p-value", png_path +'motif_deep_starr_volcano_plot_2il.png', svg_path + 'motif_deep_starr_volcano_plot_2il.svg', labels=['Pou5f1::Sox2', 'KLF4', 'ESRRB', "NFIA", "NFIX", "NFIC", "TP53", "TP63", "TP73"])
 
-else:
-    print("Motif effect sizes already calculated. Loading from file...")
-    result = pd.read_csv(output_file, sep='\t')
+    # Create SL volcano plot
+    # plot_volcano_plot(result, "sl", 'motif_cd_sl', 'adj_p_val_motif_vs_bg_sl', 'STARR-seq SL Enhancers', "Motif Effect Size\n(Log2 Cohen's D)", "-log10 p-value", png_path +'motif_deep_starr_volcano_plot_sl.png', svg_path + 'motif_deep_starr_volcano_plot_sl.svg')
 
-# --------------------------------------------------------------------------------------------------------------------
-# Create figures
-# --------------------------------------------------------------------------------------------------------------------
+    # Create scatterplots
+    # plot_scatterplot(result, 'both', 'motif_cd_2il', 'motif_cd_sl', 'STARR-seq 2iL vs SL Enhancers', "Motif Effect Size (2iL)", "Motif Effect Size (SL)", png_path +'motif_deep_starr_scatter_plot_2il_vs_sl.png', svg_path + 'motif_deep_starr_scatter_plot_2il_vs_sl.svg')
+    plot_scatterplot(result, 'sl', 'motif_cd_sl', 'control_cd_sl', 'STARR-seq SL Enhancers vs Control', "Motif Effect Size (SL)", "Motif Effect Size of Control (SL)", png_path +'motif_deep_starr_scatter_plot_sl_vs_ctrl.png', svg_path + 'motif_deep_starr_scatter_plot_sl_vs_ctrl.svg')
+    plot_scatterplot(result, '2il', 'motif_cd_2il', 'control_cd_2il', 'STARR-seq 2iL Enhancers vs Control', "Motif Effect Size (2iL)", "Motif Effect Size of Control (2iL)", png_path +'motif_deep_starr_scatter_plot_2il_vs_ctrl.png', svg_path + 'motif_deep_starr_scatter_plot_2il_vs_ctrl.svg')
 
-# Create 2iL volcano plot
-fig = plt.figure(figsize=(6, 6))
-plt.scatter(x=result['motif_cd_2il'], y=result['adj_p_val_motif_vs_bg_2il'].apply(
-    lambda x: -np.log10(x)), s=20, label="Not significant", edgecolors="black", color="gainsboro")
+    # Print summary
+    print("===================================================================")
+    print("Motif Effect Size Summary")
+    print("===================================================================")
 
-# Highlight activators and repressors
-repressors = result[(result['motif_cd_2il'] <= min(result['control_cd_2il'])) & (result['adj_p_val_motif_vs_bg_2il']
-                                                                   <= 0.01) & (result['adj_p_val_control_vs_bg_2il'] > 0.01)]
-activators = result[(result['motif_cd_2il'] >= max(result['control_cd_2il'])) & (result['adj_p_val_motif_vs_bg_2il']
-                                                                 <= 0.01) & (result['adj_p_val_control_vs_bg_2il'] > 0.01)]
+    # Print number of motifs
+    total_motifs = len(result)
+    print("Total number of motifs analyzed: " + str(total_motifs))
 
-# Create a list of points to highlight
-# texts = []
-# for i in range(len(activators)):
-#     if activators.iloc[i]['motif_cd_2il'] >= 1:
-#         texts.append(plt.text(activators.iloc[i]['motif_cd_2il'], -np.log10(
-#             activators.iloc[i]['adj_p_val_motif_vs_bg_2il']), activators.iloc[i]['name'], fontsize=12, ha='right'))
-# for i in range(len(repressors)):
-#     if repressors.iloc[i]['motif_cd_2il'] <= -0.3:
-#         texts.append(plt.text(repressors.iloc[i]['motif_cd_2il'], -np.log10(
-#             repressors.iloc[i]['adj_p_val_motif_vs_bg_2il']), repressors.iloc[i]['name'], fontsize=12, ha='right'))
+    # Print number of activators and repressors
+    num_2il_activators = len(result[result['type_2il'] == 'Activator'])
+    num_2il_repressors = len(result[result['type_2il'] == 'Repressor'])
+    num_sl_activators = len(result[result['type_sl'] == 'Activator'])
+    num_sl_repressors = len(result[result['type_sl'] == 'Repressor'])
+    print("Number of 2iL Activators: " + str(num_2il_activators))
+    print("Number of 2iL Repressors: " + str(num_2il_repressors))
+    print("Number of SL Activators: " + str(num_sl_activators))
+    print("Number of SL Repressors: " + str(num_sl_repressors))
 
-# Highlight specific motifs
-texts = []
-motifs = ['TP53', 'TP63', 'TP73', 'POU2F1::SOX2', 'Pou5f1::Sox2', 'KLF4', 'ESRRB', 'NFIC', 'NFIB', 'NFIX']
-
-for motif in motifs:
-    if motif in activators['name'].values:
-        motif_row = activators[activators['name'] == motif].iloc[0]
-        texts.append(plt.text(motif_row['motif_cd_2il'], -np.log10(
-            motif_row['adj_p_val_motif_vs_bg_2il']), motif_row['name'], fontsize=14, ha='right'))
-    if motif in repressors['name'].values:
-        motif_row = repressors[repressors['name'] == motif].iloc[0]
-        texts.append(plt.text(motif_row['motif_cd_2il'], -np.log10(
-            motif_row['adj_p_val_motif_vs_bg_2il']), motif_row['name'], fontsize=14, ha='right'))
-adjust_text(texts, arrowprops=dict(arrowstyle='->', color='black'))
-
-plt.scatter(x=repressors['motif_cd_2il'], y=repressors['adj_p_val_motif_vs_bg_2il'].apply(
-    lambda x: -np.log10(x)), s=20, label="Repressors", color="tab:cyan", edgecolors="black")
-plt.scatter(x=activators['motif_cd_2il'], y=activators['adj_p_val_motif_vs_bg_2il'].apply(
-    lambda x: -np.log10(x)), s=20, label="Activators", color="tab:red", edgecolors="black")
-
-plt.xlabel("Motif Effect Size\n(Log2 Cohen's D)")
-plt.ylabel("-log10 p-value")
-plt.title("STARR-seq 2iL Enhancers")
-plt.axhline(2, color="darkgrey", linestyle="--")
-plt.axvline(min(result['control_cd_2il']), color="darkgrey", linestyle="--")
-plt.axvline(max(result['control_cd_2il']), color="darkgrey", linestyle="--")
-plt.legend()
-
-plt.savefig(png_path +
-            'motif_deep_starr_volcano_plot_2il.png')
-plt.savefig(svg_path +
-            'motif_deep_starr_volcano_plot_2il.svg', format='svg', dpi=300)
-plt.clf()
-
-# Create SL volcano plot
-fig = plt.figure(figsize=(6, 6))
-plt.scatter(x=result['motif_cd_sl'], y=result['adj_p_val_motif_vs_bg_sl'].apply(
-    lambda x: -np.log10(x)), s=20, label="Not significant", edgecolors="black", color="gainsboro")
-
-# Highlight activators and repressors
-repressors = result[(result['motif_cd_sl'] <= min(result['control_cd_sl'])) & (result['adj_p_val_motif_vs_bg_sl']
-                                                                   <= 0.01) & (result['adj_p_val_control_vs_bg_sl'] > 0.01)]
-activators = result[(result['motif_cd_sl'] >= max(result['control_cd_sl'])) & (result['adj_p_val_motif_vs_bg_sl']
-                                                                 <= 0.01) & (result['adj_p_val_control_vs_bg_sl'] > 0.01)]
-
-# Create a list of points to highlight
-# texts = []
-# for i in range(len(activators)):
-#     if activators.iloc[i]['motif_cd_sl'] >= 1:
-#         texts.append(plt.text(activators.iloc[i]['motif_cd_sl'], -np.log10(
-#             activators.iloc[i]['adj_p_val_motif_vs_bg_sl']), activators.iloc[i]['name'], fontsize=12, ha='right'))
-# for i in range(len(repressors)):
-#     if repressors.iloc[i]['motif_cd_sl'] <= -0.3:
-#         texts.append(plt.text(repressors.iloc[i]['motif_cd_sl'], -np.log10(
-#             repressors.iloc[i]['adj_p_val_motif_vs_bg_sl']), repressors.iloc[i]['name'], fontsize=12, ha='right'))
-
-# Highlight specific motifs
-texts = []
-motifs = ['TP53', 'TP63', 'TP73', 'POU2F1::SOX2', 'Pou5f1::Sox2', 'KLF4', 'ESRRB', 'NFIC', 'NFIB', 'NFIX']
-
-for motif in motifs:
-    if motif in activators['name'].values:
-        motif_row = activators[activators['name'] == motif].iloc[0]
-        texts.append(plt.text(motif_row['motif_cd_sl'], -np.log10(
-            motif_row['adj_p_val_motif_vs_bg_sl']), motif_row['name'], fontsize=14, ha='right'))
-    if motif in repressors['name'].values:
-        motif_row = repressors[repressors['name'] == motif].iloc[0]
-        texts.append(plt.text(motif_row['motif_cd_sl'], -np.log10(
-            motif_row['adj_p_val_motif_vs_bg_sl']), motif_row['name'], fontsize=14, ha='right'))
-
-adjust_text(texts, arrowprops=dict(arrowstyle='->', color='black'))
-
-plt.scatter(x=repressors['motif_cd_sl'], y=repressors['adj_p_val_motif_vs_bg_sl'].apply(
-    lambda x: -np.log10(x)), s=20, label="Repressors", color="tab:cyan", edgecolors="black")
-plt.scatter(x=activators['motif_cd_sl'], y=activators['adj_p_val_motif_vs_bg_sl'].apply(
-    lambda x: -np.log10(x)), s=20, label="Activators", color="tab:red", edgecolors="black")
-
-plt.xlabel("Motif Effect Size\n(Log2 Cohen's D)")
-plt.ylabel("-log10 p-value")
-plt.title("STARR-seq SL Enhancers")
-plt.axhline(2, color="darkgrey", linestyle="--")
-plt.axvline(min(result['control_cd_sl']), color="darkgrey", linestyle="--")
-plt.axvline(max(result['control_cd_sl']), color="darkgrey", linestyle="--")
-plt.legend()
-
-plt.savefig(png_path +
-            'motif_deep_starr_volcano_plot_sl.png')
-plt.savefig(svg_path +
-            'motif_deep_starr_volcano_plot_sl.svg', format='svg', dpi=300)
-plt.clf()
-
-# Create scatterplot
-fig = plt.figure(figsize=(10, 10))
-ax = plt.gca()
-plt.scatter(result['motif_cd_2il'], result['motif_cd_sl'])
-plt.plot([0, 1], [0, 1], linestyle=':', transform=ax.transAxes, color='red')
-plt.xlabel('Motif Effect Size (2iL)')
-plt.ylabel('Motif Effect Size (SL)')
-plt.savefig(png_path +
-            'motif_2il_vs_sl_effect_size_scatterplot.png')
-plt.savefig(svg_path +
-            'motif_2il_vs_sl_effect_size_scatterplot.svg', format='svg', dpi=300)
-plt.clf()
-
-fig = plt.figure(figsize=(10, 10))
-ax = plt.gca()
-plt.scatter(result['motif_cd_sl'], result['control_cd_sl'])
-plt.plot([0, 1], [0, 1], linestyle=':', transform=ax.transAxes, color='red')
-plt.xlabel('Motif Effect Size (SL)')
-plt.ylabel('Motif Effect Size of Control (SL)')
-plt.savefig(png_path +
-            'motif_sl_vs_ctrl_effect_size_scatterplot.png')
-#plt.savefig(svg_path +
-#            'motif_sl_vs_ctrl_effect_size_scatterplot.svg', format='svg', dpi=300)
-plt.clf()
-
-fig = plt.figure(figsize=(10, 10))
-ax = plt.gca()
-plt.scatter(result['motif_cd_2il'], result['control_cd_2il'])
-plt.plot([0, 1], [0, 1], linestyle=':', transform=ax.transAxes, color='red')
-plt.xlabel('Motif Effect Size (2iL)')
-plt.ylabel('Motif Effect Size of Control (2iL)')
-plt.savefig(png_path +
-            'motif_2il_vs_ctrl_effect_size_scatterplot.png')
-#plt.savefig(svg_path +
-#            'motif_2il_vs_ctrl_effect_size_scatterplot.svg', format='svg', dpi=300)
-plt.clf()
-
-# --------------------------------------------------------------------------------------------------------------------
-# Print high level results
-# --------------------------------------------------------------------------------------------------------------------
-
-# Print summary
-print("===================================================================")
-print("Motif Effect Size Summary")
-print("===================================================================")
-
-# Print number of motifs
-total_motifs = len(result)
-print("Total number of motifs analyzed: " + str(total_motifs))
-
-# Print number of activators and repressors
-num_2il_activators = len(result[result['type_2il'] == 'Activator'])
-num_2il_repressors = len(result[result['type_2il'] == 'Repressor'])
-num_sl_activators = len(result[result['type_sl'] == 'Activator'])
-num_sl_repressors = len(result[result['type_sl'] == 'Repressor'])
-print("Number of 2iL Activators: " + str(num_2il_activators))
-print("Number of 2iL Repressors: " + str(num_2il_repressors))
-print("Number of SL Activators: " + str(num_sl_activators))
-print("Number of SL Repressors: " + str(num_sl_repressors))
+if __name__ == "__main__":
+    main()

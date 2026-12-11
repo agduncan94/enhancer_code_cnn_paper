@@ -2,29 +2,31 @@
 
 # ==========================================================================
 # Prepare data for model training and evaluation
-# e.g., bash process_data.sh 700 1_processed_data/output/ 1
+# e.g., bash process_data.sh ./output/
 # ==========================================================================
 
-# Parameters
-sequence_length=$1
-output_dir=$2
-no_resize=$3 # 0 to not resize, 1 to resize
-flanking=1 # Number of flanking regions to include per side
+# Command line parameters
+output_dir=$1
+
+# Common parameters
+no_resize=1 # 0 to not resize, 1 to resize
+flanking=1 # 0 to not include random regions, 1 to include
 random=1 # 0 to not include random regions, 1 to include
 open_chromatin=1 # 0 to not include open chromatin regions, 1 to include
 num_sliding_windows=1
+sequence_length=700
 
 # If directory exists, exit so that we don't overwrite files
-if [ -d "${output_dir}" ]; then
-     echo "Output directory already exists. Please remove it or choose a different name."
-     exit 1
-fi
+# if [ -d "${output_dir}" ]; then
+#      echo "Output directory already exists. Please remove it or choose a different name."
+#      exit 1
+# fi
 
 start_time=$(date +%s)
 
 # Print header with high level info
 echo "==========================================================================="
-echo "Creating processed data for model training and evaluation"
+echo "Preparing data for model training"
 echo "==========================================================================="
 echo "Processing data for sequence length: ${sequence_length} bp"
 echo "Output directory: ${output_dir}"
@@ -36,9 +38,6 @@ echo "Number of sliding windows for flanking regions: ${num_sliding_windows}"
 echo "==========================================================================="
 
 # Make output directory
-mkdir -p ${output_dir}
-
-# Make final output directory
 mkdir -p ${output_dir}/final_output
 
 # Run workflow
@@ -54,10 +53,10 @@ bash 3_create_random_regions.sh ${sequence_length} ${output_dir}
 echo "Processing open chromatin regions..."
 bash 4_create_open_chromatin_regions.sh ${sequence_length} ${output_dir}
 
-echo "Processing data for input sequences..."
+echo "Getting activity data for input sequences and prepare split..."
 Rscript --vanilla --quiet 5_getActivityDataForInputSequences.R ${sequence_length} ${output_dir} ${output_dir}/final_output ${flanking} ${random} ${open_chromatin}
 
-echo "Creating FASTA files..."
+echo "Creating FASTA files for input sequences..."
 splits=("Train" "Validation" "Test")
 for split in "${splits[@]}"; do
     echo "Creating FASTA for ${split} set..."

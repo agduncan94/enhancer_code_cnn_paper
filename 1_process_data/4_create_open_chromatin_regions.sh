@@ -7,7 +7,7 @@
 # Parameters
 sequence_length=$1
 output_dir=$2
-cpu_count=14
+cpu_count=32
 open_chromatin=25000
 
 # Make temporary directory
@@ -96,11 +96,15 @@ multiBamSummary BED-file --BED ${output_file}.bed \
     -p ${cpu_count}
 
 # Filter out regions with insufficient input coverage (read counts less than 5)
+echo "Number of open chromatin regions before filtering: $(($(wc -l < ${output_file}.raw_counts.tsv)))"
 awk 'NR==1; NR > 1 && $4 + $5 > 5 && $8 + $9 > 5 {print $0}' ${output_file}.raw_counts.tsv > ${output_file}.raw_counts.tsv.filtered
+echo "Number of open chromatin regions after filtering: $(($(wc -l < ${output_file}.raw_counts.tsv.filtered)))"
 
-# Sample 20,000 regions from the filtered file
-downsampled_open_chromatin=180000 #20000
+# Sample 50,000 regions from the filtered file
+downsampled_open_chromatin=50000
+echo "Downsampling to ${downsampled_open_chromatin} open chromatin regions..."
 awk -v max_regions=${downsampled_open_chromatin} 'NR==1; NR > 1 && NR <= max_regions + 1 {print $0}' ${output_file}.raw_counts.tsv.filtered > ${output_file}.raw_counts.tsv
+echo "Number of open chromatin regions after downsampling: $(($(wc -l < ${output_file}.raw_counts.tsv)))"
 
 # Remove single quotes and hashtags from the file
 awk '{gsub("\047", ""); gsub("#", ""); print $0}' ${output_file}.raw_counts.tsv > ${output_file}.raw_counts.tsv.filtered.tmp

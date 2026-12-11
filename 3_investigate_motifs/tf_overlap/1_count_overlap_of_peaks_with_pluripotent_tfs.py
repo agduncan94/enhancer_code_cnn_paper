@@ -1,5 +1,5 @@
 # ####################################################################################################################
-# 8_count_overlap_of_peaks_with_pluripotent_tfs.py
+# 1_count_overlap_of_peaks_with_pluripotent_tfs.py
 #
 # Counts the overlap of DeepSTARR peaks with pluripotent TF ChIP-seq peaks.
 # ####################################################################################################################
@@ -20,10 +20,10 @@ import numpy as np
 # Global settings and parameters
 # ====================================================================================================================
 
-tf_bed_folder = "inputs/pluripotent_chip_peaks/"
-starr_seq_peaks_2il_file = "inputs/peaks/starr.seq.mesc.2il.mm10_peaks.narrowPeak"
-starr_seq_peaks_sl_file = "inputs/peaks/starr.seq.mesc.sl.mm10_peaks.narrowPeak"
-output_folder = "tf_overlap/output/"
+tf_bed_folder = "../../input/common/tfs/pluripotent_tfs/"
+starr_seq_peaks_2il_file = "../../input/2il/peaks/starr.seq.mesc.2il.mm10_peaks.narrowPeak"
+starr_seq_peaks_sl_file = "../../input/sl/peaks/starr.seq.mesc.sl.mm10_peaks.narrowPeak"
+output_folder = "./output/"
 
 # Make output folder if it doesn't exist
 if not os.path.exists(output_folder):

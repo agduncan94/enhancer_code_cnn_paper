@@ -8,15 +8,13 @@
 # bash perform_training.sh ../1_process_data/output_original/final_output/ ./output/ 700
 # ####################################################################################################################
 
-num_replicates=1
+num_replicates=5
 declare -a models=('deepstarr')
 
-# Get paramters
 input_folder=$1
 output_folder=$2
 sequence_length=$3
 
-# Print header with high level info
 echo "==========================================================================="
 echo "Training models on STARR-seq data"
 echo "==========================================================================="
@@ -35,3 +33,8 @@ do
 		python perform_training.py "${m}" "${i}" ${input_folder} ${output_folder} ${sequence_length}
 	done
 done
+
+echo "Plotting model correlations"
+python plot_replicates.py "${output_folder}/model_correlation.tsv"
+
+echo "Pipeline completed."

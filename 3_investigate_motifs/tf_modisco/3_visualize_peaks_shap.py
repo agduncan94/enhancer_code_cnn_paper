@@ -56,7 +56,6 @@ def plot_importance_logo(ohe_seq, shap_scores, title="Motif Importance", restric
             ax.text((start + end) / 2, ax.get_ylim()[1]*0.9, motif_name, color='black', fontsize=12, fontweight='bold', ha='center')
         #ax.legend()
 
-
     # If restricting range, add another plot for the partial CWM
     if restrict_range:
         for pair in restrict_range:

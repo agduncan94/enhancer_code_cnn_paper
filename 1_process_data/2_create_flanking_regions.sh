@@ -9,7 +9,7 @@ sequence_length=$1
 output_dir=$2
 num_sliding_windows=$3
 default_shift_value=150
-cpu_count=14
+cpu_count=32
 
 # Input files
 media_conditions=("sl" "2il")
