@@ -115,6 +115,10 @@ def main():
 
     output_path = os.path.join(motif_occurrence_folder, args.output_name)
     starr_merged_df.to_csv(output_path, sep="\t", index=False)
+    print(
+        f"[2_calculate_motif_occurrence] Saved {len(starr_merged_df)} motifs "
+        f"(pos={pos_total:,}, neg={neg_total:,}) to {output_path}"
+    )
 
 
 if __name__ == "__main__":

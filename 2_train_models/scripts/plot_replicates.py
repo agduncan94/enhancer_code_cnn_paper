@@ -14,6 +14,15 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import os
 
+plt.rcParams.update({
+	"font.size": 16,
+	"axes.titlesize": 18,
+	"axes.labelsize": 16,
+	"xtick.labelsize": 14,
+	"ytick.labelsize": 14,
+	"legend.fontsize": 14,
+})
+
 # ====================================================================================================================
 # Functions
 # ====================================================================================================================
@@ -117,11 +126,12 @@ def main():
 	args = parser.parse_args()
 
 	model_correlation_tsv = args.model_correlation_tsv
-	print(model_correlation_tsv)
+	print(f"[plot_replicates] Loading {model_correlation_tsv}")
 
 	plot_df = pd.read_csv(model_correlation_tsv, sep="\t")
 	# Columns are name	type	replicate	pcc_train_2il	pcc_train_sl	pcc_val_2il	pcc_val_sl	pcc_test_2il	pcc_test_sl	pcc_test_peaks_2il	pcc_test_peaks_sl
-	output_dir = os.path.dirname(os.path.abspath(model_correlation_tsv))
+	output_dir = os.path.join(os.path.dirname(os.path.abspath(model_correlation_tsv)), "figures")
+	os.makedirs(output_dir, exist_ok=True)
 
 	# Plot the test correlation and test peak correlation
 	plot_columns(plot_df, "pcc_test_2il", "pcc_test_sl", "2il", "sl", "Test Correlation", os.path.join(output_dir, "test_correlation_plot.png"))
@@ -136,16 +146,15 @@ def main():
 	best_test_index = test_correlations.stack().idxmax()[0]
 	best_test_peak_index = test_peak_correlations.stack().idxmax()[0]
 	print(
-		"Best test correlation replicate:",
+		"[plot_replicates] Best test correlation replicate:",
 		plot_df.loc[best_test_index, "name"]
 	)
 	print(
-		"Best test peak correlation replicate:",
+		"[plot_replicates] Best test peak correlation replicate:",
 		plot_df.loc[best_test_peak_index, "name"]
 	)
 
 	
-
 if __name__ == "__main__":
 	main()	
 

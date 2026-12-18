@@ -1,0 +1,6 @@
+name: meme_env
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - meme

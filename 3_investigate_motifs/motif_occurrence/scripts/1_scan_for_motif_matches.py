@@ -82,7 +82,7 @@ def scan_motifs_to_dataframe(
             }
         )
 
-    print(f"Loaded {len(motif_models)} motifs from {motif_path}")
+    print(f"[1_scan_for_motif_matches] Loaded {len(motif_models)} motifs from {motif_path}")
 
     # 2. Scan records and collect hit metadata
     fasta_records = list(SeqIO.parse(fasta_path, "fasta"))
@@ -120,7 +120,7 @@ def scan_motifs_to_dataframe(
     else:
         df.to_csv(output_path, sep="\t", index=False)
 
-    print(f"Saved {len(df):,} match(es) to {output_path}")
+    print(f"[1_scan_for_motif_matches] Saved {len(df):,} match(es) to {output_path}")
     return df
 
 

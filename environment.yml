@@ -1,0 +1,35 @@
+name: mouse_esc_paper
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.9.18
+  - tensorflow=2.14.0
+  - numpy
+  - scipy
+  - pandas
+  - statsmodels
+  - biopython
+  - tqdm
+  - matplotlib
+  - seaborn
+  - adjusttext
+  - plotly
+  - shap
+  - h5py
+  - numba
+  - python-igraph
+  - leidenalg
+  - bedtools
+  - pybedtools
+  - deeptools
+  - openpyxl
+  - pip
+  - r-base
+  - r-tidyverse
+  - bioconductor-deseq2
+  - pip:
+      - lightmotif
+      - modisco-lite
+      - logomaker
+      - statannotations

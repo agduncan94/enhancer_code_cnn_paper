@@ -129,21 +129,13 @@ def main():
     os.makedirs(figure_folder, exist_ok=True)
     os.makedirs(count_folder, exist_ok=True)
 
-    print("===================================================================")
-    print("Counting Overlaps of STARR-seq Peaks with Pluripotent TFs")
-    print(f"STARR-seq 2iL Peaks: {args.peaks_2il}")
-    print(f"STARR-seq SL Peaks: {args.peaks_sl}")
-    print(f"TF BED Folder: {args.tf_bed_folder}")
-    print(f"Output Folder: {args.output_folder}")
-    print("===================================================================")
-
-    print("Counting overlaps of STARR-seq 2iL peaks with pluripotent TFs...")
+    print("[1_count_overlap_of_peaks_with_pluripotent_tfs] Counting 2iL peak overlaps...")
     starr_seq_2il = count_overlaps(
         args.peaks_2il,
         args.tf_bed_folder,
         os.path.join(count_folder, "overlap_counts_2il.tsv"),
     )
-    print("Counting overlaps of STARR-seq SL peaks with pluripotent TFs...")
+    print("[1_count_overlap_of_peaks_with_pluripotent_tfs] Counting SL peak overlaps...")
     starr_seq_sl = count_overlaps(
         args.peaks_sl,
         args.tf_bed_folder,
@@ -154,7 +146,12 @@ def main():
     starr_seq_2il["total_tf_overlaps"] = starr_seq_2il.iloc[:, 4:].sum(axis=1)
     starr_seq_sl["total_tf_overlaps"] = starr_seq_sl.iloc[:, 4:].sum(axis=1)
 
+    print("[1_count_overlap_of_peaks_with_pluripotent_tfs] Plotting TF overlap histogram...")
     plot_overlap_histogram(starr_seq_2il, starr_seq_sl, figure_folder)
+    print(
+        f"[1_count_overlap_of_peaks_with_pluripotent_tfs] Done "
+        f"(2iL={len(starr_seq_2il):,} peaks, SL={len(starr_seq_sl):,} peaks)"
+    )
 
 
 if __name__ == "__main__":

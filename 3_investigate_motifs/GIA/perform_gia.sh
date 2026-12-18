@@ -6,14 +6,23 @@ MODEL_PATH="../../2_train_models/output/deepstarr_rep5/Model_deepstarr_rep5"
 OUTPUT_FOLDER="./output/"
 
 start_time=$(date +%s)
-echo "Starting GIA analysis at $(date)"
+echo "==========================================================================="
+echo "3_investigate_motifs/GIA | Started: $(date '+%Y-%m-%d %H:%M:%S')"
+echo "---------------------------------------------------------------------------"
+echo "  Model prefix    : ${MODEL_PATH}"
+echo "  Sequences/motif : ${NUM_SEQS}"
+echo "  Consensus TSV   : ${CONSENSUS_PATH}"
+echo "  Output folder   : ${OUTPUT_FOLDER}"
+echo "==========================================================================="
 
-mkdir -p $OUTPUT_FOLDER
+mkdir -p "$OUTPUT_FOLDER"
 
-echo "Running GIA on DeepSTARR model with $NUM_SEQS sequences and output folder $OUTPUT_FOLDER"
-python 1_identify_important_motifs.py $MODEL_PATH $NUM_SEQS $OUTPUT_FOLDER $CONSENSUS_PATH
+echo "[1/1] Running Global Importance Analysis..."
+python 1_identify_important_motifs.py "$MODEL_PATH" "$NUM_SEQS" "$OUTPUT_FOLDER" "$CONSENSUS_PATH"
 
 end_time=$(date +%s)
 elapsed_time=$((end_time - start_time))
-echo "GIA analysis completed at $(date)"
-printf "Elapsed time: %02d:%02d:%02d\n" $((elapsed_time/3600)) $(( (elapsed_time%3600)/60 )) $((elapsed_time%60))
+echo "==========================================================================="
+printf "3_investigate_motifs/GIA | Completed in %02d:%02d:%02d | Output: %s\n" \
+  $((elapsed_time/3600)) $(((elapsed_time%3600)/60)) $((elapsed_time%60)) "${OUTPUT_FOLDER}"
+echo "==========================================================================="

@@ -1,13 +1,17 @@
 #!/bin/bash
 
-INPUT_FOLDER="../1_process_data/output/final_output/"
-OUTPUT_FOLDER="./output/"
+# Trains DeepSTARR models on mESC STARR-seq data and plots the correlation between replicates
+
+INPUT_FOLDER="../1_process_data/output_ag/final_output/"
+OUTPUT_FOLDER="./output_ag/"
 SEQUENCE_LENGTH=700
 
 start_time=$(date +%s)
 echo "Starting model training at $(date)"
 
-bash perform_training.sh $INPUT_FOLDER $OUTPUT_FOLDER $SEQUENCE_LENGTH
+bash scripts/perform_training.sh $INPUT_FOLDER $OUTPUT_FOLDER $SEQUENCE_LENGTH
+
+python scripts/plot_replicates.py "${OUTPUT_FOLDER}/model_correlation.tsv"
 
 end_time=$(date +%s)
 elapsed_time=$((end_time - start_time))

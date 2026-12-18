@@ -449,6 +449,7 @@ def main():
         os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu
 
     random.seed(args.seed)
+    np.random.seed(args.seed)
 
     fasta_path = os.path.join(args.output_folder, "fastas")
     image_path = os.path.join(args.output_folder, "figures")
@@ -459,20 +460,17 @@ def main():
 
     background_sequence_path = os.path.join(fasta_path, "background.sequence.fa")
 
-    print("===================================================================")
-    print("Identify Important Motifs")
-    print(f"Model path prefix: {args.model_path_prefix}")
-    print(f"Number of sequences per motif: {args.num_sequences_per_motif}")
-    print(f"Output folder: {args.output_folder}")
-    print(f"Motif database path: {args.motif_db_path}")
-    print("===================================================================")
+    print(
+        f"[1_identify_important_motifs] Seed: {args.seed} | Sequences/motif: {args.num_sequences_per_motif} "
+        f"| Model: {args.model_path_prefix}"
+    )
 
     output_file = os.path.join(args.output_folder, "motif_effect_size.tsv")
 
     if not os.path.exists(output_file):
         from keras.models import model_from_json
 
-        print("Calculating motif effect sizes...")
+        print("[1_identify_important_motifs] Calculating motif effect sizes...")
         with open(f"{args.model_path_prefix}.json", "r") as json_file:
             keras_model = model_from_json(json_file.read())
         keras_model.load_weights(f"{args.model_path_prefix}.h5")
@@ -570,7 +568,7 @@ def main():
 
         result.to_csv(output_file, sep="\t", index=False)
     else:
-        print("Motif effect sizes already calculated. Loading from file...")
+        print("[1_identify_important_motifs] Motif effect sizes already exist; loading from file...")
         result = pd.read_csv(output_file, sep="\t")
 
     highlight_motifs = [
@@ -617,13 +615,11 @@ def main():
             os.path.join(svg_path, f"motif_deep_starr_scatter_plot_{condition}_vs_ctrl.svg"),
         )
 
-    print("===================================================================")
-    print("Motif Effect Size Summary")
-    print("===================================================================")
-    print(f"Total number of motifs analyzed: {len(result)}")
-    for condition, label in (("2il", "2iL"), ("sl", "SL")):
-        print(f"Number of {label} Activators: {(result[f'type_{condition}'] == 'Activator').sum()}")
-        print(f"Number of {label} Repressors: {(result[f'type_{condition}'] == 'Repressor').sum()}")
+    print(
+        f"[1_identify_important_motifs] Total motifs: {len(result)} | "
+        f"2iL: {(result['type_2il'] == 'Activator').sum()} activators, {(result['type_2il'] == 'Repressor').sum()} repressors | "
+        f"SL: {(result['type_sl'] == 'Activator').sum()} activators, {(result['type_sl'] == 'Repressor').sum()} repressors"
+    )
 
 if __name__ == "__main__":
     main()

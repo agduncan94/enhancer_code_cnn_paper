@@ -1,8 +1,4 @@
-# ####################################################################################################################
-# utils.py
-#
 # Utility classes and functions for model training
-# ####################################################################################################################
 
 # ====================================================================================================================
 # Imports
@@ -91,7 +87,8 @@ def count_lines_in_file(file_path):
 	"""
 	Counts the number of lines in a file
 	"""
-	return sum(1 for line in open(file_path))
+	with open(file_path, "r") as fh:
+		return sum(1 for _ in fh)
 
 class motif_db:
 	"""Class for PWM files"""
@@ -103,9 +100,9 @@ class motif_db:
 		
 	def read_pfm_db(self, pfm_file_path):
 		self.motif_db = {}
-		fh = open(pfm_file_path)
-		for m in motifs.parse(fh, "jaspar"):
-			self.motif_db[m.matrix_id] = m
+		with open(pfm_file_path, "r") as fh:
+			for m in motifs.parse(fh, "jaspar"):
+				self.motif_db[m.matrix_id] = m
 	
 
 def convert_pwms_to_filter(motif):

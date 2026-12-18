@@ -265,6 +265,7 @@ def merge_and_export_condition(starr_df, effect_df, condition, output_folder):
 
 def main():
     args = parse_args()
+    np.random.seed(42)
 
     figure_folder = os.path.join(args.output_folder, "figures")
     os.makedirs(args.output_folder, exist_ok=True)
@@ -307,11 +308,18 @@ def main():
         annotate=False,
     )
 
-    # Print summary counts
-    print("2iL STARR-seq:")
-    print(starr_seq_2il_combined_df["type_2il"].value_counts())
-    print("\nSL STARR-seq:")
-    print(starr_seq_sl_combined_df["type_sl"].value_counts())
+    print(
+        f"[3_compare_motif_occurrence_and_effect] 2iL: "
+        f"{(starr_seq_2il_combined_df['type_2il'] == 'Activator').sum()} activators, "
+        f"{(starr_seq_2il_combined_df['type_2il'] == 'Repressor').sum()} repressors, "
+        f"{(starr_seq_2il_combined_df['type_2il'] == 'Neutral').sum()} neutral"
+    )
+    print(
+        f"[3_compare_motif_occurrence_and_effect] SL: "
+        f"{(starr_seq_sl_combined_df['type_sl'] == 'Activator').sum()} activators, "
+        f"{(starr_seq_sl_combined_df['type_sl'] == 'Repressor').sum()} repressors, "
+        f"{(starr_seq_sl_combined_df['type_sl'] == 'Neutral').sum()} neutral"
+    )
 
 
 if __name__ == "__main__":

@@ -183,20 +183,21 @@ def main():
         os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu
 
     random.seed(args.seed)
+    np.random.seed(args.seed)
 
     os.makedirs(args.output_folder, exist_ok=True)
     os.makedirs(os.path.join(args.output_folder, "2iL_modisco_results"), exist_ok=True)
     os.makedirs(os.path.join(args.output_folder, "SL_modisco_results"), exist_ok=True)
 
-    print("===================================================================")
-    print("Calculating SHAP scores for TF-MoDISco motifs")
-    print(f"Model path prefix: {args.model_path_prefix}")
-    print(f"Output folder: {args.output_folder}")
-    print(f"Peaks 2iL path: {args.peaks_2il_path}")
-    print(f"Peaks SL path: {args.peaks_sl_path}")
-    print("===================================================================")
+    print(
+        f"[1_calculate_shap_scores_for_tf_modisco] Seed: {args.seed} | "
+        f"n_refs: {args.n_refs} | batch_size: {args.batch_size}"
+    )
 
+    import tensorflow as tf
     from keras.models import model_from_json
+
+    tf.random.set_seed(args.seed)
 
     with open(f"{args.model_path_prefix}.json", "r") as json_file:
         keras_model = model_from_json(json_file.read())
@@ -207,7 +208,7 @@ def main():
     peaks_2il = [str(record.seq.upper()) for record in SeqIO.parse(args.peaks_2il_path, "fasta")]
     peaks_sl = [str(record.seq.upper()) for record in SeqIO.parse(args.peaks_sl_path, "fasta")]
 
-    print("Running pipeline for 2iL condition...")
+    print("[1_calculate_shap_scores_for_tf_modisco] Running 2iL condition...")
     run_pipeline(
         peaks_2il,
         "2iL",
@@ -218,7 +219,7 @@ def main():
         batch_size=args.batch_size,
     )
 
-    print("Running pipeline for SL condition...")
+    print("[1_calculate_shap_scores_for_tf_modisco] Running SL condition...")
     run_pipeline(
         peaks_sl,
         "SL",

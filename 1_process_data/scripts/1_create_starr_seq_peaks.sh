@@ -1,16 +1,14 @@
 #!/bin/bash
 
-# ==========================================================================
-# Resize peaks to sequence length and count reads in the new regions
-# ==========================================================================
+# Processes STARR-seq peaks for downstream analysis.
 
 # Parameters
 sequence_length=$1
 output_dir=$2
 no_resize=$3
+cpu_count=${4:-64}
 
 reference_genome="../input/common/mm10.genome"
-cpu_count=32
 
 # Make temporary directory
 tmp_dir="${output_dir}/tmp"
@@ -76,7 +74,7 @@ do
     mv ${tmp_dir}/${starr_peaks_output}.bed.tmp ${tmp_dir}/${starr_peaks_output}.bed
 
     # Join the two files by the id column
-    python 2a_join_by_id.py ${tmp_dir}/${starr_peaks_output}.raw_counts.tsv ${tmp_dir}/${starr_peaks_output}.bed ${tmp_dir}/${starr_peaks_output}.raw_counts.named.tsv
+    python scripts/2a_join_by_id.py ${tmp_dir}/${starr_peaks_output}.raw_counts.tsv ${tmp_dir}/${starr_peaks_output}.bed ${tmp_dir}/${starr_peaks_output}.raw_counts.named.tsv
     
     # Clean up files
     rm ${tmp_dir}/${starr_peaks_output}.raw_counts.tsv

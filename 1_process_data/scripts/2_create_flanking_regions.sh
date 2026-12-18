@@ -1,15 +1,13 @@
 #!/bin/bash
 
-# ==========================================================================
-# Create flanking regions for 2iL and SL peaks and count reads
-# ==========================================================================
+# Creates flanking regions for 2iL and SL peaks and count reads
 
 # Parameters
 sequence_length=$1
 output_dir=$2
 num_sliding_windows=$3
 default_shift_value=150
-cpu_count=32
+cpu_count=${4:-64}
 
 # Input files
 media_conditions=("sl" "2il")
@@ -24,6 +22,7 @@ for media_condition in "${media_conditions[@]}"
 do
   starr_peaks="${output_dir}/starr.seq.mesc.${media_condition}.mm10_peaks.bed"
   starr_peaks_combined="${tmp_dir}/starr.seq.mesc.${media_condition}.mm10_peaks.shifted"
+  rm -f "${starr_peaks_combined}.bed"
 
   for side in "${sides[@]}"
   do
@@ -96,7 +95,7 @@ do
   mv ${starr_peaks_combined}.bed.tmp ${starr_peaks_combined}.bed
 
   # Join the two files by the id column
-  python 2a_join_by_id.py "${starr_peaks_combined}.raw_counts.tsv" "${starr_peaks_combined}.bed" "${starr_peaks_combined}.raw_counts.named.tsv"
+  python scripts/2a_join_by_id.py "${starr_peaks_combined}.raw_counts.tsv" "${starr_peaks_combined}.bed" "${starr_peaks_combined}.raw_counts.named.tsv"
 
   # Remove files
   rm ${starr_peaks_combined}.npz

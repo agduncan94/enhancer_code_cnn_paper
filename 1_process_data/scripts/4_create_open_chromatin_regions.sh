@@ -1,14 +1,12 @@
 #!/bin/bash
 
-# ==========================================================================
-# Create open chromatin regions and get read counts
-# ==========================================================================
+# Create open chromatin regions and count reads
 
 # Parameters
 sequence_length=$1
 output_dir=$2
-cpu_count=32
-open_chromatin=25000
+cpu_count=${3:-32}
+downsampled_open_chromatin=50000
 
 # Make temporary directory
 tmp_dir="${output_dir}/tmp"
@@ -17,43 +15,23 @@ mkdir -p ${tmp_dir}
 reference_genome="../input/common/mm10.genome"
 output_file="${tmp_dir}/open.chromatin.regions.${sequence_length}bp"
 
-# Download open chromatin regions
+# Download open chromatin regions (distinct ENCODE datasets; add additional tissues if needed)
 forebrain="https://www.encodeproject.org/files/ENCFF845WSI/@@download/ENCFF845WSI.bed.gz"
-liver="https://www.encodeproject.org/files/ENCFF845WSI/@@download/ENCFF845WSI.bed.gz"
 heart="https://www.encodeproject.org/files/ENCFF377TWI/@@download/ENCFF377TWI.bed.gz"
-kidney="https://www.encodeproject.org/files/ENCFF377TWI/@@download/ENCFF377TWI.bed.gz"
 lung="https://www.encodeproject.org/files/ENCFF199QEJ/@@download/ENCFF199QEJ.bed.gz"
 
-curl -L ${forebrain} -o forebrain.bed.gz -s
-gzip -d forebrain.bed.gz
+curl -L ${forebrain} -o "${tmp_dir}/forebrain.bed.gz" -s
+gzip -df "${tmp_dir}/forebrain.bed.gz"
 
-curl -L ${liver} -o liver.bed.gz -s
-gzip -d liver.bed.gz
+curl -L ${heart} -o "${tmp_dir}/heart.bed.gz" -s
+gzip -df "${tmp_dir}/heart.bed.gz"
 
-curl -L ${heart} -o heart.bed.gz -s
-gzip -d heart.bed.gz
-
-curl -L ${kidney} -o kidney.bed.gz -s
-gzip -d kidney.bed.gz
-
-curl -L ${lung} -o lung.bed.gz -s
-gzip -d lung.bed.gz
-
-# Add prefix to fourth column to distinguish between tissues (will lose these anyways)
-awk -v OFS="\t" '{print $1, $2, $3, "Forebrain_"$4}' forebrain.bed > forebrain.bed.tmp
-mv forebrain.bed.tmp forebrain.bed
-awk -v OFS="\t" '{print $1, $2, $3, "Liver_"$4}' liver.bed > liver.bed.tmp
-mv liver.bed.tmp liver.bed
-awk -v OFS="\t" '{print $1, $2, $3, "Heart_"$4}' heart.bed > heart.bed.tmp
-mv heart.bed.tmp heart.bed
-awk -v OFS="\t" '{print $1, $2, $3, "Kidney_"$4}' kidney.bed > kidney.bed.tmp
-mv kidney.bed.tmp kidney.bed
-awk -v OFS="\t" '{print $1, $2, $3, "Lung_"$4}' lung.bed > lung.bed.tmp
-mv lung.bed.tmp lung.bed
+curl -L ${lung} -o "${tmp_dir}/lung.bed.gz" -s
+gzip -df "${tmp_dir}/lung.bed.gz"
 
 # Combine and merge to reduce
-cat forebrain.bed liver.bed heart.bed kidney.bed lung.bed > ${output_file}.bed
-rm forebrain.bed liver.bed heart.bed kidney.bed lung.bed
+cat "${tmp_dir}/forebrain.bed" "${tmp_dir}/heart.bed" "${tmp_dir}/lung.bed" > ${output_file}.bed
+rm "${tmp_dir}/forebrain.bed" "${tmp_dir}/heart.bed" "${tmp_dir}/lung.bed"
 
 # Merge the regions
 sort -k1,1 -k2,2n ${output_file}.bed > ${output_file}.sorted.bed
@@ -61,8 +39,8 @@ bedtools merge -i ${output_file}.sorted.bed > ${output_file}.merged.bed
 rm ${output_file}.bed
 rm ${output_file}.sorted.bed
 
-# Resize to 700bp
-awk '{midpoint=(int($2)+int($3))/2;printf("%s\t%d\t%d\t%s\n",$1,midpoint,midpoint,$4)}' ${output_file}.merged.bed  > ${output_file}.midpoint.bed
+# Resize to 700bp (bedtools merge outputs 3 columns, so add region ID in col 4)
+awk -v OFS="\t" '{midpoint=int(($2+$3)/2); print $1, midpoint, midpoint, "open_chromatin_"NR}' ${output_file}.merged.bed > ${output_file}.midpoint.bed
 
 # Extend the peaks to the new length
 bedtools slop -i ${output_file}.midpoint.bed -g ${reference_genome} -b $((sequence_length/2)) > ${output_file}.bed
@@ -96,15 +74,14 @@ multiBamSummary BED-file --BED ${output_file}.bed \
     -p ${cpu_count}
 
 # Filter out regions with insufficient input coverage (read counts less than 5)
-echo "Number of open chromatin regions before filtering: $(($(wc -l < ${output_file}.raw_counts.tsv)))"
+echo "[4_create_open_chromatin_regions] Regions before coverage filter: $(($(wc -l < ${output_file}.raw_counts.tsv) - 1))"
 awk 'NR==1; NR > 1 && $4 + $5 > 5 && $8 + $9 > 5 {print $0}' ${output_file}.raw_counts.tsv > ${output_file}.raw_counts.tsv.filtered
-echo "Number of open chromatin regions after filtering: $(($(wc -l < ${output_file}.raw_counts.tsv.filtered)))"
+echo "[4_create_open_chromatin_regions] Regions after coverage filter: $(($(wc -l < ${output_file}.raw_counts.tsv.filtered) - 1))"
 
-# Sample 50,000 regions from the filtered file
-downsampled_open_chromatin=50000
-echo "Downsampling to ${downsampled_open_chromatin} open chromatin regions..."
+# Sample open_chromatin_regions from the filtered file
+echo "[4_create_open_chromatin_regions] Downsampling to ${downsampled_open_chromatin} open chromatin regions..."
 awk -v max_regions=${downsampled_open_chromatin} 'NR==1; NR > 1 && NR <= max_regions + 1 {print $0}' ${output_file}.raw_counts.tsv.filtered > ${output_file}.raw_counts.tsv
-echo "Number of open chromatin regions after downsampling: $(($(wc -l < ${output_file}.raw_counts.tsv)))"
+echo "[4_create_open_chromatin_regions] Regions after downsampling: $(($(wc -l < ${output_file}.raw_counts.tsv) - 1))"
 
 # Remove single quotes and hashtags from the file
 awk '{gsub("\047", ""); gsub("#", ""); print $0}' ${output_file}.raw_counts.tsv > ${output_file}.raw_counts.tsv.filtered.tmp

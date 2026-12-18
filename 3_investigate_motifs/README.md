@@ -41,6 +41,6 @@ bash scan_files_for_motif_matches.sh
 ## Overlap analysis with pluripotent TFs
 The following script will count the overlap of the peaks with pluripotent TFs.
 
-```python
-python 1_count_overlap_of_peaks_with_pluripotent_tfs.py
+```bash
+bash check_overlap.sh
 ```

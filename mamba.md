@@ -21,7 +21,8 @@ mamba create -n mouse_esc_paper -c conda-forge -c bioconda \
     deeptools \
     adjusttext \
     plotly \
-    pybedtools -y
+    pybedtools \
+    openpyxl -y
 ```
 ```bash
 pip install lightmotif

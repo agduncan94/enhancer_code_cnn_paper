@@ -1,4 +1,0 @@
-# Change the working directory to 1_process_data/
-
-# Process data for input to the model
-bash process_data.sh output/
