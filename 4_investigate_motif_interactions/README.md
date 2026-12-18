@@ -4,7 +4,8 @@
 This directory contains scripts for investigating the interactions between motifs in the DeepSTARR model, including.
 
 ## Motif interaction analysis
+The following script will perform the motif interaction analysis using the DeepSTARR model. Note that this script was written to run on many CPUs and may take a long time to complete.
 
 ```bash
-python 1_identify_motif_interactions_with_checkpoint.py ../2_train_models/output/Model_DeepSTARR 60 ./output/ ../3_investigate_motifs/GIA/output/important_motifs_2il.tsv
+bash perform_motif_interaction_analysis.sh
 ```

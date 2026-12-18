@@ -2,7 +2,7 @@
 
 GENOME_FILE="../../input/common/mm10"
 MOTIF_DB_FILE="../../input/common/motifs/JASPAR2022_CORE_vertebrates_non-redundant_pfms_jaspar.txt"
-MOTIF_EFFECT_FILE="../GIA/output/500_sequences/motif_effect_size.tsv"
+MOTIF_EFFECT_FILE="../GIA/output/motif_effect_size.tsv"
 OUTPUT_FOLDER="./output/"
 
 start_time=$(date +%s)
@@ -29,7 +29,7 @@ for state in "${states[@]}"; do
     python 1_scan_for_motif_matches.py ${NEGATIVE_PEAK_FILE}.fa ${MOTIF_DB_FILE} negative_${state}_motif_matches.tsv ${OUTPUT_FOLDER}
 
     echo "Calculating motif occurrence in the peaks and size matched negative"
-    python 2_calculate_motif_occurrence.py ${OUTPUT_FOLDER} ${OUTPUT_FOLDER}/motif_matches/peaks_${state}_motif_matches.tsv ${OUTPUT_FOLDER}/motif_matches/negative_${state}_motif_matches.tsv peaks_${state}_motif_occurrence.tsv
+    python 2_calculate_motif_occurrence.py ${OUTPUT_FOLDER} ${OUTPUT_FOLDER}/motif_matches/peaks_${state}_motif_matches.tsv ${OUTPUT_FOLDER}/motif_matches/negative_${state}_motif_matches.tsv peaks_${state}_motif_occurrence.tsv --pos-fasta ${PEAK_FILE}.fa --neg-fasta ${NEGATIVE_PEAK_FILE}.fa
 done
 
 echo "Comparing motif occurrence and effect"

@@ -8,13 +8,14 @@
 # Imports
 # ====================================================================================================================
 
+import argparse
 import os
-import sys
+
+import matplotlib.patheffects as path_effects
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 from adjustText import adjust_text
-import matplotlib.patheffects as path_effects
 
 # ====================================================================================================================
 # Global settings and parameters
@@ -32,6 +33,19 @@ GROUP_COLORS = {
 # ====================================================================================================================
 # Helper functions
 # ====================================================================================================================
+
+
+def parse_args():
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(
+        description="Compare motif occurrence log odds with GIA motif effect sizes."
+    )
+    parser.add_argument("starr_2il_path", help="TSV of 2iL motif occurrence log odds.")
+    parser.add_argument("starr_sl_path", help="TSV of SL motif occurrence log odds.")
+    parser.add_argument("motif_effect_size_path", help="TSV of GIA motif effect sizes.")
+    parser.add_argument("output_folder", help="Directory to write merged tables and figures.")
+    parser.add_argument("motif_db", help="Path to JASPAR PFM file for motif ID-to-name mapping.")
+    return parser.parse_args()
 
 
 def load_motif_names(motif_db_path):
@@ -88,17 +102,16 @@ def plot_2il_vs_sl_log_odds(starr_seq_df, figure_folder):
         adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle="->", color="black"))
 
     save_figure(fig, figure_folder, "peaks_2il_vs_sl_log_odds")
-def save_figure(fig, figure_folder, output_prefix):
+def save_figure(fig, figure_folder, output_prefix, bbox_inches="tight"):
     """Save a figure as both PNG and 300-DPI SVG and close it."""
-    fig.savefig(f"{figure_folder}/{output_prefix}.png", bbox_inches="tight", dpi=300)
+    fig.savefig(f"{figure_folder}/{output_prefix}.png", bbox_inches=bbox_inches, dpi=300)
     fig.savefig(
         f"{figure_folder}/{output_prefix}.svg",
         format="svg",
-        bbox_inches="tight",
+        bbox_inches=bbox_inches,
         dpi=300,
     )
     plt.close(fig)
-
 
 def plot_log_odds_vs_effect_size(
     combined_df,
@@ -108,14 +121,14 @@ def plot_log_odds_vs_effect_size(
     annotate=True,
     highlight_names=None,
 ):
-    """Plot motif enrichment (log odds) against GIA effect size (Cohen's d)."""
+    """Plot motif enrichment (log odds) against GIA effect size (Cohen's d) in a square layout."""
     type_col = f"type_{condition}"
     cd_col = f"motif_cd_{condition}"
     name_col = "name_x" if "name_x" in combined_df.columns else "name"
 
     with plt.rc_context({"figure.constrained_layout.use": False}):
-        fig, ax = plt.subplots(figsize=(7.2, 5.8))
-        fig.subplots_adjust(left=0.12, right=0.96, top=0.90, bottom=0.15)
+        fig, ax = plt.subplots(figsize=(6.5, 6.5))
+        fig.subplots_adjust(left=0.16, right=0.96, top=0.89, bottom=0.14)
 
         # Plot Neutral underneath (zorder=1), Repressors and Activators on top (zorder=3)
         layers = [
@@ -224,19 +237,21 @@ def plot_log_odds_vs_effect_size(
                     expand_text=(1.35, 1.6),
                 )
 
-        ax.set_title(f"STARR-seq {condition.upper()} Enhancers", fontsize=15)
-        ax.set_xlabel("Motif Enrichment (Log Odds)", fontsize=13)
-        ax.set_ylabel("Motif Effect Size (Cohen's d)", fontsize=13)
-        ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=11)
+        ax.set_title(f"STARR-seq {condition.upper()} Enhancers", fontsize=18, pad=10)
+        ax.set_xlabel("Motif Enrichment (Log Odds)", fontsize=15)
+        ax.set_ylabel("Motif Effect Size (Cohen's d)", fontsize=15)
+        ax.tick_params(axis="both", which="major", labelsize=13)
+        ax.legend(loc="upper left", frameon=True, framealpha=0.92, fontsize=12)
 
-        save_figure(fig, figure_folder, output_prefix)
+        save_figure(fig, figure_folder, output_prefix, bbox_inches=None)
 
 
 def merge_and_export_condition(starr_df, effect_df, condition, output_folder):
     """Merge enrichment and effect-size tables for a condition and export to TSV."""
-    combined_df = pd.merge(starr_df, effect_df, on="id", how="inner")
+    effect_cols = effect_df.drop(columns=["name"], errors="ignore")
+    combined_df = pd.merge(starr_df, effect_cols, on="id", how="inner")
     combined_df.to_csv(
-        f"{output_folder}/peaks_{condition}.motif_importance_and_log_odds.tsv",
+        os.path.join(output_folder, f"peaks_{condition}.motif_importance_and_log_odds.tsv"),
         sep="\t",
         index=False,
     )
@@ -249,32 +264,28 @@ def merge_and_export_condition(starr_df, effect_df, condition, output_folder):
 
 
 def main():
-    starr_2il_path = sys.argv[1]
-    starr_sl_path = sys.argv[2]
-    motif_effect_size_path = sys.argv[3]
-    output_folder = sys.argv[4]
-    motif_db = sys.argv[5]
+    args = parse_args()
 
-    figure_folder = f"{output_folder}/figures"
-    os.makedirs(output_folder, exist_ok=True)
+    figure_folder = os.path.join(args.output_folder, "figures")
+    os.makedirs(args.output_folder, exist_ok=True)
     os.makedirs(figure_folder, exist_ok=True)
 
     # Load motif metadata and STARR-seq enrichment tables
-    motif_names_and_ids = load_motif_names(motif_db)
-    starr_2il_df = prepare_starr_df(starr_2il_path, motif_names_and_ids)
-    starr_sl_df = prepare_starr_df(starr_sl_path, motif_names_and_ids)
+    motif_names_and_ids = load_motif_names(args.motif_db)
+    starr_2il_df = prepare_starr_df(args.starr_2il_path, motif_names_and_ids)
+    starr_sl_df = prepare_starr_df(args.starr_sl_path, motif_names_and_ids)
 
     # Plot 2iL vs. SL log odds
-    starr_seq_df = pd.merge(starr_2il_df, starr_sl_df, on="name", how="inner")
+    starr_seq_df = pd.merge(starr_2il_df, starr_sl_df, on=["id", "name"], how="inner")
     plot_2il_vs_sl_log_odds(starr_seq_df, figure_folder)
 
     # Load GIA effect sizes
-    starr_seq_effect_df = pd.read_csv(motif_effect_size_path, sep="\t")
+    starr_seq_effect_df = pd.read_csv(args.motif_effect_size_path, sep="\t")
     starr_seq_effect_df.rename(columns={"motif_id": "id"}, inplace=True)
 
     # Merge, plot, and save 2iL results
     starr_seq_2il_combined_df = merge_and_export_condition(
-        starr_2il_df, starr_seq_effect_df, "2il", output_folder
+        starr_2il_df, starr_seq_effect_df, "2il", args.output_folder
     )
     plot_log_odds_vs_effect_size(
         starr_seq_2il_combined_df,
@@ -286,7 +297,7 @@ def main():
 
     # Merge, plot, and save SL results
     starr_seq_sl_combined_df = merge_and_export_condition(
-        starr_sl_df, starr_seq_effect_df, "sl", output_folder
+        starr_sl_df, starr_seq_effect_df, "sl", args.output_folder
     )
     plot_log_odds_vs_effect_size(
         starr_seq_sl_combined_df,

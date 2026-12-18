@@ -1,6 +1,6 @@
 #!/bin/bash
 
-OUTPUT_FOLDER="./output"
+OUTPUT_FOLDER="./output2"
 MODEL_PATH="../../2_train_models/output/deepstarr_rep5/Model_deepstarr_rep5"
 MOTIF_PATH="../../input/common/motifs/JASPAR2022_CORE_vertebrates_non-redundant_pfms_meme.named.txt"
 PEAK_2IL_PATH="../../input/2il/peaks/starr.seq.mesc.2il.mm10_peaks.fa"
@@ -16,10 +16,6 @@ python 1_calculate_shap_scores_for_tf_modisco.py $MODEL_PATH $OUTPUT_FOLDER $PEA
 
 echo "Running TF-MoDISco analysis..."
 bash 2_run_tf_modisco.sh $OUTPUT_FOLDER $NUM_SEQLETS $MOTIF_PATH
-
-echo "Converting to SVG..."
-python 3_convert_to_svg.py $OUTPUT_FOLDER 2iL_modisco_results/modisco_results_2iL_seqlets_${NUM_SEQLETS}.h5 2iL
-python 3_convert_to_svg.py $OUTPUT_FOLDER SL_modisco_results/modisco_results_SL_seqlets_${NUM_SEQLETS}.h5 SL
 
 end_time=$(date +%s)
 elapsed_time=$((end_time - start_time))
