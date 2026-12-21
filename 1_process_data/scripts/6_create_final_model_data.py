@@ -19,7 +19,7 @@ def parse_args():
     parser.add_argument(
         "--rc",
         action="store_true",
-        help="Also append reverse-complement sequences to each output TSV.",
+        help="Also append reverse-complement sequences to the Train split.",
     )
     return parser.parse_args()
 
@@ -63,15 +63,23 @@ def main():
             tsv_file=os.path.join(args.directory, f"Sequences_{split}.txt"),
             fasta_file=os.path.join(args.directory, f"Sequences_{split}.fa"),
             out_file=os.path.join(out_dir, f"Sequences_{split}_with_seqs.tsv"),
-            rc=args.rc,
+            rc=(args.rc and split == "Train"),
         )
+
+        if split == "Validation":
+            attach_sequences(
+                tsv_file=os.path.join(args.directory, "Sequences_Validation_peaks_only.txt"),
+                fasta_file=os.path.join(args.directory, "Sequences_Validation_peaks_only.fa"),
+                out_file=os.path.join(out_dir, "Sequences_Validation_peaks_only.tsv"),
+                rc=False,
+            )
 
         if split == "Test":
             attach_sequences(
                 tsv_file=os.path.join(args.directory, "Sequences_Test_peaks_only.txt"),
                 fasta_file=os.path.join(args.directory, "Sequences_Test_peaks_only.fa"),
                 out_file=os.path.join(out_dir, "Sequences_Test_peaks_only.tsv"),
-                rc=args.rc,
+                rc=False,
             )
 
 

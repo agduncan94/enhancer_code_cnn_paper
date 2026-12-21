@@ -1,9 +1,11 @@
 #!/bin/bash
 
+# Scans the peaks and dinucleotide-shuffled negative peaks for motif matches, calculates motif occurrence log odds, and compares motif occurrence with GIA effect sizes.
+
 GENOME_FILE="../../input/common/mm10"
 MOTIF_DB_FILE="../../input/common/motifs/JASPAR2022_CORE_vertebrates_non-redundant_pfms_jaspar.txt"
-MOTIF_EFFECT_FILE="../GIA/output/motif_effect_size.tsv"
-OUTPUT_FOLDER="./output_ag/"
+MOTIF_EFFECT_FILE="../GIA/output_ag_rc_full_val/motif_effect_size.tsv"
+OUTPUT_FOLDER="./output_ag_rc_full_val/"
 
 start_time=$(date +%s)
 echo "==========================================================================="
@@ -18,23 +20,20 @@ echo "==========================================================================
 states=("2il" "sl")
 
 for state in "${states[@]}"; do
-    echo "[${state}] Generating size-matched negative peaks (seed=1234)..."
     PEAK_FILE="../../input/${state}/peaks/starr.seq.mesc.${state}.mm10_peaks"
-    NEGATIVE_PEAK_FILE="../../input/${state}/peaks/negative.${state}.mm10_peaks"
+    NEGATIVE_FASTA="${OUTPUT_FOLDER}/negative_fastas/negative.${state}.dinuc_shuffled.fa"
 
-    bedtools shuffle -i ${PEAK_FILE}.narrowPeak -g ${GENOME_FILE}.genome -seed 1234 | awk -v OFS="\t" '{print $1, $2, $3, "negative_" NR}' > ${NEGATIVE_PEAK_FILE}.bed
-
-    echo "[${state}] Extracting FASTA sequences for negative peaks..."
-    bedtools getfasta -fi ${GENOME_FILE}.fa -bed ${NEGATIVE_PEAK_FILE}.bed -fo ${NEGATIVE_PEAK_FILE}.fa
+    echo "[${state}] Generating dinucleotide-shuffled negative peaks (seed=1234)..."
+    python scripts/0_dinucleotide_shuffle.py ${PEAK_FILE}.fa ${NEGATIVE_FASTA} --seed 1234
 
     echo "[${state}] Scanning peaks for motif matches..."
     python scripts/1_scan_for_motif_matches.py ${PEAK_FILE}.fa ${MOTIF_DB_FILE} peaks_${state}_motif_matches.tsv ${OUTPUT_FOLDER}
 
     echo "[${state}] Scanning negative peaks for motif matches..."
-    python scripts/1_scan_for_motif_matches.py ${NEGATIVE_PEAK_FILE}.fa ${MOTIF_DB_FILE} negative_${state}_motif_matches.tsv ${OUTPUT_FOLDER}
+    python scripts/1_scan_for_motif_matches.py ${NEGATIVE_FASTA} ${MOTIF_DB_FILE} negative_${state}_motif_matches.tsv ${OUTPUT_FOLDER}
 
     echo "[${state}] Calculating motif occurrence log odds..."
-    python scripts/2_calculate_motif_occurrence.py ${OUTPUT_FOLDER} ${OUTPUT_FOLDER}/motif_matches/peaks_${state}_motif_matches.tsv ${OUTPUT_FOLDER}/motif_matches/negative_${state}_motif_matches.tsv peaks_${state}_motif_occurrence.tsv --pos-fasta ${PEAK_FILE}.fa --neg-fasta ${NEGATIVE_PEAK_FILE}.fa
+    python scripts/2_calculate_motif_occurrence.py ${OUTPUT_FOLDER} ${OUTPUT_FOLDER}/motif_matches/peaks_${state}_motif_matches.tsv ${OUTPUT_FOLDER}/motif_matches/negative_${state}_motif_matches.tsv peaks_${state}_motif_occurrence.tsv --pos-fasta ${PEAK_FILE}.fa --neg-fasta ${NEGATIVE_FASTA}
 done
 
 echo "[compare] Comparing motif occurrence and GIA effect sizes..."

@@ -1,20 +1,30 @@
 #!/bin/bash
 
-# MODEL_PATH="../../2_train_models/output/deepstarr_rep5/Model_deepstarr_rep5"
-MODEL_PATH="/home/andrew/enhancer_code_cnn_paper/3_investigate_motifs/deepstarr/model_output/Model_DeepSTARR"
-OUTPUT_FOLDER="./output_og_deepstarr/"
+MODEL_PATH="../2_train_models/output_ag_rc_full_val/deepstarr_rep5/Model_deepstarr_rep5"
+OUTPUT_FOLDER="./output_ag_rc_full_val/"
 NUM_SEQS=60
-# GIA_IMPORTANT_MOTIFS="../../3_investigate_motifs/GIA/output/important_motifs_2il.tsv"
-GIA_IMPORTANT_MOTIFS="/home/andrew/enhancer_code_cnn_paper/3_investigate_motifs/GIA/archived/og_deepstarr_2il_motifs.tsv"
+GIA_IMPORTANT_MOTIFS="../3_investigate_motifs/GIA/output_ag_rc_full_val/important_motifs_2il.tsv"
 
 start_time=$(date +%s)
-echo "Starting perturbation analysis at $(date)"
+echo "==========================================================================="
+echo "4_investigate_motif_interactions | Started: $(date '+%Y-%m-%d %H:%M:%S')"
+echo "---------------------------------------------------------------------------"
+echo "  Model prefix    : ${MODEL_PATH}"
+echo "  GIA motifs TSV  : ${GIA_IMPORTANT_MOTIFS}"
+echo "  Sequences/pos   : ${NUM_SEQS}"
+echo "  Output folder   : ${OUTPUT_FOLDER}"
+echo "==========================================================================="
 
-echo "Running motif interaction analysis..."
-# python 1_identify_motif_interactions_with_checkpoint.py $MODEL_PATH $NUM_SEQS $OUTPUT_FOLDER $GIA_IMPORTANT_MOTIFS
-python 1_identify_motif_interactions_with_checkpoint_multijob.py $MODEL_PATH $NUM_SEQS $OUTPUT_FOLDER $GIA_IMPORTANT_MOTIFS
+echo "[1/2] Running motif interaction analysis..."
+python scripts/1_identify_motif_interactions_with_checkpoint_multijob.py \
+  "$MODEL_PATH" "$NUM_SEQS" "$OUTPUT_FOLDER" "$GIA_IMPORTANT_MOTIFS"
+
+echo "[2/2] Summarizing orientation classes..."
+python scripts/2_summarize_orientation_classes.py
 
 end_time=$(date +%s)
 elapsed_time=$((end_time - start_time))
-echo "Motif interaction analysis completed at $(date)"
-printf "Elapsed time: %02d:%02d:%02d\n" $((elapsed_time/3600)) $(( (elapsed_time%3600)/60 )) $((elapsed_time%60))
+echo "==========================================================================="
+printf "4_investigate_motif_interactions | Completed in %02d:%02d:%02d | Output: %s\n" \
+  $((elapsed_time/3600)) $(((elapsed_time%3600)/60)) $((elapsed_time%60)) "${OUTPUT_FOLDER}"
+echo "==========================================================================="

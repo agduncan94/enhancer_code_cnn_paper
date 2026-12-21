@@ -1,41 +1,47 @@
-# Mouse ESC Deep Learning
+# Mouse ESC DeepSTARR Analysis
 
-# NOTE THIS REPO IS UNDER CONSTRUCTION AS I TEST AND UPLOAD MY CODE
+Code to reproduce the analyses and figures for:
 
-This is the repository associated with the paper:
-Placeholder
+> **[Preprint Title Placeholder]**  
+> [Authors Placeholder]  
+> Preprint: [bioRxiv / DOI link placeholder]
 
-It includes all the codes necessary to perform the analysis and generate figures for the paper.
+---
 
-### Installing dependencies
-Download the repository and change into the directory.
-```bash
-git clone git@github.com:agduncan94/enhancer_code_cnn_paper.git
-cd enhancer_code_cnn_paper
-```
+## Environments & Dependencies
 
-Create the conda environment and activate it.
+Create the two environments (`meme` is separated due to dependency conflicts with the main Python 3.9 / TensorFlow environment):
+
 ```bash
 mamba env create -f environment.yml
-mamba env create -f environment_meme.yml # Meme has its own environment due to dependency conflicts
+mamba env create -f environment_meme.yml
 mamba activate mouse_esc_paper
 ```
 
-### Download input data
-The input folder contains some of the input data used in the analysis. The remaining input data can be downloaded from the following links:
-- Zenodo link (TODO: add link)
+**Additional external tools required on `PATH`:**
+- [Cluster 3.0](http://bonsai.hgc.jp/~mdehoon/software/cluster/software.htm) (`cluster` CLI, used in `5_investigate_motif_heterogeneity`)
+- [Java Treeview](http://jtreeview.sourceforge.net/) (optional, for interactive heatmap/cluster inspection)
+- `bedtools`, `deeptools` (`multiBamSummary`), `MEME Suite` (`meme_env`), and `R` (`tidyverse`, `DESeq2`) — included in the YAML files above
 
-### Overview of codes
-The analysis folder includes subfolders corresponding to different parts of the analysis. Each folder has their own README.md to explain the step in more detail.
 
-| Folder | Description |
-| ----------- | ----------- |
-| 1_process_data | This folder contains the code for processing the raw data to prepare for model training. |
-| 2_train_models | Trains DeepSTARR models on the STARR-seq data. | 
-| 3_investigate_motifs | Identifies important motifs learned by the neural network and produces summary figures. |
-| 4_investigate_motif_interactions | Investigates motif co-operativity and produces summary figures. |
-| 5_investigate_motif_heterogeneity | Investigates motif composition and produces summary figures. |
+## Data Availability
 
-The instructions for running each folder is in the `README.md` file of each folder. Note that analyses must be run sequentially due to dependencies.
+Raw and processed datasets, reference files, and trained model weights are available at:
+- **Zenodo**: [DOI / URL placeholder]
 
-When codes are completed, run helper/create_supplementary_tables.py to generate the supplementary tables for the paper.
+Place downloaded input files under `input/`.
+
+
+## Pipeline Overview
+
+Analyses must be run sequentially from inside each folder (see each folder's `README.md` for full details):
+
+| Step | Folder | Description | Typical Hardware |
+| ---- | ------ | ----------- | ---------------- |
+| 1 | [1_process_data](1_process_data/README.md) | Prepares 700 bp sequence sets, computes DESeq2 activities, and creates Train/Val/Test splits. | Multi-core CPU |
+| 2 | [2_train_models](2_train_models/README.md) | Trains 5 DeepSTARR replicates predicting 2iL and SL STARR-seq activity. | GPU |
+| 3 | [3_investigate_motifs](3_investigate_motifs/README.md) | Runs GIA, TF-MoDISco, motif occurrence enrichment, and pluripotent TF overlap. | GPU + CPU |
+| 4 | [4_investigate_motif_interactions](4_investigate_motif_interactions/README.md) | Evaluates pairwise motif spacing and orientation interactions. | High-core CPU |
+| 5 | [5_investigate_motif_heterogeneity](5_investigate_motif_heterogeneity/README.md) | Runs in silico motif perturbation, ChIP-seq overlap/enrichment, PAMS, luciferase, and SHAP logo visualization. | GPU + High-core CPU |
+
+Helper utilities (e.g., building the supplementary Excel workbook) are located in `helpers/`.

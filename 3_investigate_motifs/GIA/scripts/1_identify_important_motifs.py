@@ -1,9 +1,5 @@
-# ####################################################################################################################
-# 1_identify_important_motifs.py
-#
 # Determines the effect size for each motif in a given motif database by inserting the motif consensus
 # into background sequences and predicting their activity with a trained DeepSTARR model.
-# ####################################################################################################################
 
 # ====================================================================================================================
 # Imports
@@ -93,7 +89,7 @@ def predict_activity(seqs, keras_model):
     seqs_oh = one_hot_encode(seqs)
     X = np.nan_to_num(seqs_oh)
     X_reshaped = X.reshape((X.shape[0], X.shape[1], X.shape[2]))
-    Y_pred = keras_model.predict(X_reshaped)
+    Y_pred = keras_model.predict(X_reshaped, verbose=0)
     return [arr.ravel().tolist() for arr in Y_pred]
 
 
@@ -468,6 +464,8 @@ def main():
     output_file = os.path.join(args.output_folder, "motif_effect_size.tsv")
 
     if not os.path.exists(output_file):
+        exit()
+        os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
         from keras.models import model_from_json
 
         print("[1_identify_important_motifs] Calculating motif effect sizes...")

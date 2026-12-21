@@ -345,17 +345,27 @@ if __name__ == "__main__":
     jaspar_db = parse_meme_file(args.jaspar_meme)
 
     # Curated 2iL patterns sorted by ascending TOMTOM q-value
+    # selected_patterns = [
+    #     # (pattern_group, pattern_name, jaspar_id, q_value)
+    #     ("pos_patterns", "pattern_0", "MA0106.3", 1.87e-08),   # TP53
+    #     ("pos_patterns", "pattern_1", "MA0039.4", 4.16e-03),   # KLF4
+    #     ("pos_patterns", "pattern_2", "MA0141.3", 5.84e-03),   # ESRRB
+    #     ("pos_patterns", "pattern_3", "MA0142.1", 1.42e-03),   # Pou5f1::Sox2
+    #     ("pos_patterns", "pattern_4", "MA0095.3", 1.04e-02),   # YY1
+    #     ("pos_patterns", "pattern_8", "MA0591.1", 4.14e-06),   # Bach1::Mafk
+    #     ("pos_patterns", "pattern_12", "MA0620.3", 1.08e-04),  # MITF
+    # ]
+
     selected_patterns = [
         # (pattern_group, pattern_name, jaspar_id, q_value)
-        ("pos_patterns", "pattern_0", "MA0106.3", 1.87e-08),   # TP53
-        ("pos_patterns", "pattern_1", "MA0039.4", 4.16e-03),   # KLF4
-        ("pos_patterns", "pattern_2", "MA0141.3", 5.84e-03),   # ESRRB
-        ("pos_patterns", "pattern_3", "MA0142.1", 1.42e-03),   # Pou5f1::Sox2
-        ("pos_patterns", "pattern_4", "MA0095.3", 1.04e-02),   # YY1
-        ("pos_patterns", "pattern_8", "MA0591.1", 4.14e-06),   # Bach1::Mafk
-        ("pos_patterns", "pattern_12", "MA0620.3", 1.08e-04),  # MITF
+        ("pos_patterns", "pattern_0",  "MA0106.3", 2.24e-08),  # TP53 (n=4,586)
+        ("pos_patterns", "pattern_1",  "MA0039.4", 1.87e-02),  # KLF9 (n=1,491; KLF4 MA0039.4 is q=1.87e-02)
+        ("pos_patterns", "pattern_2",  "MA0141.3", 2.18e-03),  # ESRRB (n=1,382)
+        ("pos_patterns", "pattern_3",  "MA0095.3", 8.16e-03),  # Yy1 (n=1,128)
+        ("pos_patterns", "pattern_5",  "MA0142.1", 1.34e-06),  # Pou5f1::Sox2 (n=693; pattern_4 is n=943, q=6.23e-04)
+        ("pos_patterns", "pattern_9",  "MA0150.2", 1.49e-05),  # Nfe2l2 (n=374; tied w/ Bach1::Mafk MA0591.1)
+        ("pos_patterns", "pattern_10", "MA0620.3", 1.09e-03),  # MITF (n=242)
     ]
-
     table_entries = []
     for p_grp, p_name, j_id, q_val in selected_patterns:
         cwm, n_seq = load_modisco_cwm(args.h5, p_grp, p_name)

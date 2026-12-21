@@ -1,8 +1,4 @@
-# ####################################################################################################################
-# models.py
-#
 # Class to train Keras models on mESC STARR-seq data
-# ####################################################################################################################
 
 # ====================================================================================================================
 # Imports
@@ -244,19 +240,20 @@ def train(model, model_type, replicate, file_folder, output_folder, sequence_len
 		os.makedirs(d, exist_ok=True)
 	model_output_folder = model_output_folder + os.sep
 
-	# Determine the number of sequences in training and validation (For generator)
-	num_samples_train = utils.count_lines_in_file(
-		file_folder + "Sequences_Train_with_seqs.tsv") - 1
-	num_samples_val = utils.count_lines_in_file(
-		file_folder + "Sequences_Validation_with_seqs.tsv") - 1
-	num_samples_test = utils.count_lines_in_file(
-		file_folder + "Sequences_Test_with_seqs.tsv") - 1
-	num_samples_test_peaks = utils.count_lines_in_file(
-		file_folder + "Sequences_Test_peaks_only.tsv") - 1
+	# Determine the number of sequences in training, validation, and test sets
+	train_file = os.path.join(file_folder, "Sequences_Train_with_seqs.tsv")
+	val_file = os.path.join(file_folder, "Sequences_Validation_with_seqs.tsv")
+	test_file = os.path.join(file_folder, "Sequences_Test_with_seqs.tsv")
+	test_peaks_file = os.path.join(file_folder, "Sequences_Test_peaks_only.tsv")
+
+	num_samples_train = utils.count_lines_in_file(train_file) - 1
+	num_samples_val = utils.count_lines_in_file(val_file) - 1
+	num_samples_test = utils.count_lines_in_file(test_file) - 1
+	num_samples_test_peaks = utils.count_lines_in_file(test_peaks_file) - 1
 
 	# Data for train and validation sets
-	datagen_train = data_gen(file_folder + "Sequences_Train_with_seqs.tsv", BATCH_SIZE, sequence_length, augment=True)
-	datagen_val = data_gen(file_folder + "Sequences_Validation_with_seqs.tsv", BATCH_SIZE, sequence_length)
+	datagen_train = data_gen(train_file, BATCH_SIZE, sequence_length, augment=True)
+	datagen_val = data_gen(val_file, BATCH_SIZE, sequence_length)
 
 	# Fit model
 	print(
@@ -290,11 +287,11 @@ def train(model, model_type, replicate, file_folder, output_folder, sequence_len
 
 	# Create correlation plots
 	val_correlation_2il, val_correlation_sl = plot_prediction_vs_actual(
-		model, os.path.join(file_folder, "Sequences_Validation_with_seqs.tsv"), val_fig_dir, f'Model_{model_id}_Val', num_samples_val, sequence_length)
+		model, val_file, val_fig_dir, f'Model_{model_id}_Val', num_samples_val, sequence_length)
 	test_correlation_2il, test_correlation_sl = plot_prediction_vs_actual(
-		model, os.path.join(file_folder, "Sequences_Test_with_seqs.tsv"), test_fig_dir, f'Model_{model_id}_Test', num_samples_test, sequence_length)
+		model, test_file, test_fig_dir, f'Model_{model_id}_Test', num_samples_test, sequence_length)
 	test_correlation_peaks_2il, test_correlation_peaks_sl = plot_prediction_vs_actual(
-		model, os.path.join(file_folder, "Sequences_Test_peaks_only.tsv"), test_peaks_fig_dir, f'Model_{model_id}_Test_peaks', num_samples_test_peaks, sequence_length)
+		model, test_peaks_file, test_peaks_fig_dir, f'Model_{model_id}_Test_peaks', num_samples_test_peaks, sequence_length)
 	
 	# Save correlation information from best validation-loss epoch (matching restore_best_weights=True)
 	best_epoch = int(np.argmin(history.history['val_loss']))

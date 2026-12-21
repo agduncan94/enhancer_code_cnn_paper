@@ -1,7 +1,7 @@
 #!/bin/bash
 
-OUTPUT_FOLDER="./output_ag"
-MODEL_PATH="../../2_train_models/output_ag/deepstarr_rep5/Model_deepstarr_rep5"
+OUTPUT_FOLDER="./output_ag_rc_full_val"
+MODEL_PATH="../../2_train_models/output_ag_rc_full_val/deepstarr_rep5/Model_deepstarr_rep5"
 MOTIF_PATH="../../input/common/motifs/JASPAR2022_CORE_vertebrates_non-redundant_pfms_meme.named.txt"
 PEAK_2IL_PATH="../../input/2il/peaks/starr.seq.mesc.2il.mm10_peaks.fa"
 PEAK_SL_PATH="../../input/sl/peaks/starr.seq.mesc.sl.mm10_peaks.fa"

@@ -134,7 +134,7 @@ def prepare_motifs(motif_path, important_motifs_path, n_shuffles=100, pseudocoun
         ]
         scrambled_pssms_dict[display_name] = shuffled_list
 
-    print(f"Prepared {len(motif_names)} important motifs from {motif_path}")
+    print(f"[4_compute_pams] Prepared {len(motif_names)} important motifs from {motif_path} (seed={seed})")
     return motif_names, motif_lengths, real_pssms, scrambled_pssms_dict
 
 
@@ -202,7 +202,7 @@ def main():
         for file in os.listdir(fasta_folder)
         if file.endswith(".fa")
     )
-    print(f"Found {len(sequence_files)} sequence files to process.")
+    print(f"[4_compute_pams] Found {len(sequence_files)} sequence files to process (cpus={n_cpu}).")
 
     motif_names, motif_lengths, real_pssms, scrambled_pssms_dict = prepare_motifs(
         motif_path,
@@ -231,7 +231,7 @@ def main():
     )
     out_path = os.path.join(pams_folder, "pams_results.tsv")
     results_df.to_csv(out_path, sep="\t")
-    print(f"Saved PAMS results to {out_path}")
+    print(f"[4_compute_pams] Saved PAMS results to {out_path}")
 
 
 if __name__ == "__main__":

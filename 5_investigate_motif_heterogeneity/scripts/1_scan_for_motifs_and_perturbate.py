@@ -159,6 +159,7 @@ def scramble_text(text, motif_length, position):
 def main():
     args = parse_args()
     random.seed(args.seed)
+    np.random.seed(args.seed)
 
     motif_match_dir = os.path.join(args.output_folder, "motif_matches")
     pert_dir = os.path.join(args.output_folder, "perturbations")

@@ -1,15 +1,32 @@
 # ####################################################################################################################
-# investigate_motif_spacing_interactions_with_orientation_cpu.py
+# 1_identify_motif_interactions_with_checkpoint_multijob.py
 #
-# Multi-process CPU-optimized version for high-core-count servers (e.g., 164 cores, no GPU)
+# Multi-process CPU-optimized motif spacing/orientation interaction analysis with checkpointing.
 # ####################################################################################################################
 
+import argparse
+import gc
+import itertools
+import json
+import multiprocessing as mp
 import os
-import sys
+import random
+
+parser = argparse.ArgumentParser(
+    description="Identify motif spacing and orientation interactions across motif pairs."
+)
+parser.add_argument("model_path_prefix", help="Prefix for Keras model (.json and .h5).")
+parser.add_argument("num_sequences_per_motif", type=int, help="Background sequences per position.")
+parser.add_argument("output_folder", help="Directory to write interaction data and figures.")
+parser.add_argument("motif_db_path", help="TSV of important motifs (motif_id, name, consensus).")
+parser.add_argument("--workers", type=int, default=32, help="Number of CPU worker processes (default: 32).")
+parser.add_argument("--threads-per-worker", type=int, default=4, help="TF/OMP threads per worker (default: 4).")
+parser.add_argument("--no-pair-plots", action="store_true", help="Skip generating per-pair SVG plots.")
+_ARGS = parser.parse_args()
 
 # Force CPU mode and set thread limits BEFORE importing TensorFlow / Keras / NumPy
-NUM_WORKERS = 36          # ~36 workers x 4 TF threads = 144 cores (leaves headroom for OS/I/O)
-THREADS_PER_WORKER = 4
+NUM_WORKERS = _ARGS.workers
+THREADS_PER_WORKER = _ARGS.threads_per_worker
 
 os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
@@ -17,11 +34,8 @@ os.environ["OMP_NUM_THREADS"] = str(THREADS_PER_WORKER)
 os.environ["MKL_NUM_THREADS"] = str(THREADS_PER_WORKER)
 os.environ["TF_NUM_INTRAOP_THREADS"] = str(THREADS_PER_WORKER)
 os.environ["TF_NUM_INTEROP_THREADS"] = "1"
-
-import itertools
-import json
-import multiprocessing as mp
-import random
+os.environ["KMP_BLOCKTIME"] = "0"
+os.environ["OMP_WAIT_POLICY"] = "PASSIVE"
 
 import matplotlib
 matplotlib.use("Agg")
@@ -37,15 +51,14 @@ from tqdm import tqdm
 # Global settings and parameters
 # ====================================================================================================================
 
-model_path_prefix = sys.argv[1]
-num_sequences_per_motif = int(sys.argv[2])
-output_folder = sys.argv[3]
-motif_db_path = sys.argv[4]
+model_path_prefix = _ARGS.model_path_prefix
+num_sequences_per_motif = _ARGS.num_sequences_per_motif
+output_folder = _ARGS.output_folder
+motif_db_path = _ARGS.motif_db_path
 
 image_path = os.path.join(output_folder, "figures") + os.sep
 data_path = os.path.join(output_folder, "data") + os.sep
 combined_figure_path = os.path.join(image_path, "combined")
-individual_figure_path = os.path.join(image_path, "individual")
 
 sequence_length = 700
 alphabet = "ACGT"
@@ -58,7 +71,6 @@ os.makedirs(output_folder, exist_ok=True)
 os.makedirs(image_path, exist_ok=True)
 os.makedirs(data_path, exist_ok=True)
 os.makedirs(combined_figure_path, exist_ok=True)
-os.makedirs(individual_figure_path, exist_ok=True)
 
 # Precomputed ASCII -> one-hot lookup tables
 _LUT = np.full(256, 4, dtype=np.uint8)
@@ -126,7 +138,7 @@ def _init_worker(model_prefix, seq_dict, name_dict):
 def _process_pair_chunk(indexed_pairs):
     """
     Evaluates a small batch of motif pairs inside a single worker process so
-    `keras_model.predict()` runs over a large, CPU-cache-friendly batch.
+    `keras_model.predict()` runs over a CPU-cache-friendly batch without excessive RAM buildup.
     """
     pos_jumps = int(max_pos / step_size)
     n = num_sequences_per_motif
@@ -178,7 +190,7 @@ def _process_pair_chunk(indexed_pairs):
 
     # Single batched CPU forward pass across all pairs in this chunk
     X = one_hot_encode(all_seqs)
-    raw_preds = _WORKER_MODEL.predict(X, verbose=0, batch_size=2048)
+    raw_preds = _WORKER_MODEL.predict(X, verbose=0, batch_size=1024)
     preds = (2.0 ** np.asarray(raw_preds[0])).ravel()
 
     coop_rows, ctrl_rows, norm_rows = [], [], []
@@ -212,6 +224,9 @@ def _process_pair_chunk(indexed_pairs):
             ctrl_rows.append(meta + ctrl_vals.tolist())
             norm_rows.append(meta + norm_vals.tolist())
 
+    del X, all_seqs, raw_preds, preds
+    gc.collect()
+
     return len(indexed_pairs), coop_rows, ctrl_rows, norm_rows
 
 
@@ -244,8 +259,8 @@ def run_interaction_experiment(
     motif_combination_list,
     motif_id_to_seq_dict,
     motif_id_to_name_dict,
-    pairs_per_chunk=8,
-    flush_chunks=50,
+    pairs_per_chunk=1,
+    flush_chunks=25,
 ):
     """Distributes motif-pair spacing simulations across `NUM_WORKERS` CPU processes."""
     done_marker = data_path + "motif_interaction_analysis_complete.flag"
@@ -262,11 +277,11 @@ def run_interaction_experiment(
         checkpoint_index = 0
 
     total_pairs = len(motif_combination_list)
-    print("===================================================================")
-    print(f"Total motif pairs: {total_pairs} | Remaining: {total_pairs - checkpoint_index}")
-    print(f"CPU Workers: {NUM_WORKERS} ({THREADS_PER_WORKER} TF threads/worker)")
-    print(f"Sequences per position: {num_sequences_per_motif} | Max distance: {max_pos} bp | Step: {step_size} bp")
-    print("===================================================================")
+    print(
+        f"[1_identify_motif_interactions] Pairs: {total_pairs} (remaining: {total_pairs - checkpoint_index}) | "
+        f"Workers: {NUM_WORKERS} x {THREADS_PER_WORKER} threads | "
+        f"Seqs/pos: {num_sequences_per_motif} | Max dist: {max_pos} bp (step {step_size} bp)"
+    )
 
     if checkpoint_index < total_pairs:
         remaining = list(enumerate(motif_combination_list[checkpoint_index:], start=checkpoint_index))
@@ -286,6 +301,7 @@ def run_interaction_experiment(
             processes=NUM_WORKERS,
             initializer=_init_worker,
             initargs=(model_path_prefix, motif_id_to_seq_dict, motif_id_to_name_dict),
+            maxtasksperchild=15,
         ) as pool:
             pbar = tqdm(total=len(remaining), desc="Motif pairs", unit="pair")
             for chunk_idx, (n_done, c_rows, ctrl_rows, n_rows) in enumerate(
@@ -328,7 +344,6 @@ def classify_interactions():
 
     merged_df = pd.read_csv(data_path + "motif_per_residue.tsv", sep="\t").drop_duplicates(subset=dedup_cols)
     merged_ctrl_df = pd.read_csv(data_path + "motif_per_residue_ctrl.tsv", sep="\t").drop_duplicates(subset=dedup_cols)
-    merged_normalized_df = pd.read_csv(data_path + "motif_per_residue_normalized.tsv", sep="\t").drop_duplicates(subset=dedup_cols)
 
     ctrl_matrix = merged_ctrl_df[dist_cols].to_numpy(dtype=np.float64)
     ctrl_log2_all = np.log2(ctrl_matrix)
@@ -337,8 +352,7 @@ def classify_interactions():
     q2_5_ctrl = float(np.percentile(control_values, 2.5))
     q97_5_ctrl = float(np.percentile(control_values, 97.5))
 
-    print("===================================================================")
-    print(f"Control data range: {q2_5_ctrl} to {q97_5_ctrl}")
+    print(f"[1_identify_motif_interactions] Control log2 range (2.5–97.5%): {q2_5_ctrl:.4f} to {q97_5_ctrl:.4f}")
 
     paired = pd.merge(
         merged_df[join_cols + dist_cols],
@@ -381,14 +395,14 @@ def classify_interactions():
     dist_dep = int((summary_df["Interaction_Type"] == "Distance-Dependent").sum())
     dist_indep = int((summary_df["Interaction_Type"] == "Distance-Independent").sum())
 
-    print("===================================================================")
-    print(f"Total motif interactions analyzed: {total_interactions}")
-    print(f"Additive interactions: {same_as_control_interactions} ({(same_as_control_interactions/total_interactions)*100:.2f}%)")
-    print(f"Distance-dependent interactions: {dist_dep} ({(dist_dep/total_interactions)*100:.2f}%)")
-    print(f"Distance-independent interactions: {dist_indep} ({(dist_indep/total_interactions)*100:.2f}%)")
-    print("===================================================================")
+    print(
+        f"[1_identify_motif_interactions] Classified {total_interactions:,} interactions | "
+        f"Additive: {same_as_control_interactions:,} ({(same_as_control_interactions/total_interactions)*100:.2f}%) | "
+        f"Dist-dep: {dist_dep:,} ({(dist_dep/total_interactions)*100:.2f}%) | "
+        f"Dist-indep: {dist_indep:,} ({(dist_indep/total_interactions)*100:.2f}%)"
+    )
 
-    return merged_df, merged_ctrl_df, merged_normalized_df, summary_df
+    return merged_df, merged_ctrl_df, summary_df
 
 
 # ====================================================================================================================
@@ -533,27 +547,27 @@ def generate_all_plots(merged_df, merged_ctrl_df, summary_df, plot_per_pair=True
 
 def main():
     motif_df = pd.read_csv(motif_db_path, sep="\t")
-    print(motif_df.head())
+    print(f"[1_identify_motif_interactions] Loaded {len(motif_df)} motifs from {motif_db_path}")
 
-    motif_id_to_seq_dict = dict(zip(motif_df.motif_id, motif_df.consensus))
+    motif_id_to_seq_dict = dict(zip(motif_df.motif_id, motif_df.consensus.str.upper()))
     motif_id_to_name_dict = dict(zip(motif_df.motif_id, motif_df.name.str.replace("::", "_", regex=False)))
     motif_list = motif_df["motif_id"].tolist()
     motif_combination_list = list(itertools.combinations(motif_list, 2))
 
-    # 1. Run interaction predictions across 36 CPU workers (144 threads total)
+    # 1. Run interaction predictions across CPU workers with worker recycling
     run_interaction_experiment(
         motif_combination_list,
         motif_id_to_seq_dict,
         motif_id_to_name_dict,
-        pairs_per_chunk=4,
+        pairs_per_chunk=1,
         flush_chunks=25,
     )
 
     # 2. Classify interactions and write summary table
-    merged_df, merged_ctrl_df, merged_normalized_df, summary_df = classify_interactions()
+    merged_df, merged_ctrl_df, summary_df = classify_interactions()
 
     # 3. Generate all plots from the saved TSV tables
-    generate_all_plots(merged_df, merged_ctrl_df, summary_df, plot_per_pair=True)
+    generate_all_plots(merged_df, merged_ctrl_df, summary_df, plot_per_pair=not _ARGS.no_pair_plots)
 
 
 if __name__ == "__main__":
