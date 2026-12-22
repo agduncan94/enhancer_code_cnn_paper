@@ -1,9 +1,9 @@
 #!/bin/bash
 
-MODEL_PATH="../2_train_models/output_ag_rc_full_val/deepstarr_rep5/Model_deepstarr_rep5"
-OUTPUT_FOLDER="./output_ag_rc_full_val/"
+MODEL_PATH="../2_train_models/output/deepstarr_rep5/Model_deepstarr_rep5"
+OUTPUT_FOLDER="./output/"
 NUM_SEQS=60
-GIA_IMPORTANT_MOTIFS="../3_investigate_motifs/GIA/output_ag_rc_full_val/important_motifs_2il.tsv"
+GIA_IMPORTANT_MOTIFS="../3_investigate_motifs/GIA/output/important_motifs_2il.tsv"
 
 start_time=$(date +%s)
 echo "==========================================================================="
@@ -15,12 +15,15 @@ echo "  Sequences/pos   : ${NUM_SEQS}"
 echo "  Output folder   : ${OUTPUT_FOLDER}"
 echo "==========================================================================="
 
-echo "[1/2] Running motif interaction analysis..."
-python scripts/1_identify_motif_interactions_with_checkpoint_multijob.py \
-  "$MODEL_PATH" "$NUM_SEQS" "$OUTPUT_FOLDER" "$GIA_IMPORTANT_MOTIFS"
+echo "[1/3] Running motif interaction analysis..."
+# python scripts/1_identify_motif_interactions_with_checkpoint_multijob.py \
+#   "$MODEL_PATH" "$NUM_SEQS" "$OUTPUT_FOLDER" "$GIA_IMPORTANT_MOTIFS"
 
-echo "[2/2] Summarizing orientation classes..."
+echo "[2/3] Summarizing orientation classes and exporting Distance-Dependent profiles..."
 python scripts/2_summarize_orientation_classes.py
+
+# echo "[3/3] Clustering Distance-Dependent cooperativity profiles for Java Treeview..."
+# cluster -f "${OUTPUT_FOLDER}/data/motif_per_residue_normalized_dd.tsv" -l -g 7 -e 0 -m a -u "${OUTPUT_FOLDER}/data/motif_interaction_clusters_dd"
 
 end_time=$(date +%s)
 elapsed_time=$((end_time - start_time))

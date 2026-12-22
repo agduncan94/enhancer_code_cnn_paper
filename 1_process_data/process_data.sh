@@ -5,7 +5,7 @@
 #   bash process_data.sh ./output/ [keep_intermediate: 0 or 1]
 
 # Command line parameters
-output_dir=${1:-"./output_ag_rc_full_val"} # Output directory for processed data
+output_dir=${1:-"./output"} # Output directory for processed data
 keep_intermediate=${2:-1} # 0 to delete intermediate/ after finishing, 1 to keep
 
 # Common parameters

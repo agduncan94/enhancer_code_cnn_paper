@@ -4,8 +4,8 @@
 
 NUM_SEQS=500
 CONSENSUS_PATH="../../input/common/motifs/jaspar.2022.core.vertebrate.consensus.sequences.tsv"
-MODEL_PATH="../../2_train_models/output_ag_rc_full_val/deepstarr_rep5/Model_deepstarr_rep5"
-OUTPUT_FOLDER="./output_ag_rc_full_val/"
+MODEL_PATH="../../2_train_models/output/deepstarr_rep5/Model_deepstarr_rep5"
+OUTPUT_FOLDER="./output/"
 
 start_time=$(date +%s)
 echo "==========================================================================="

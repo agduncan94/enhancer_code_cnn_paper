@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from adjustText import adjust_text
+from scipy import stats
 
 # ====================================================================================================================
 # Global settings and parameters
@@ -259,6 +260,31 @@ def merge_and_export_condition(starr_df, effect_df, condition, output_folder):
 # ====================================================================================================================
 
 
+def print_condition_summary(df, condition):
+    """Print correlation and GIA-class vs. enrichment breakdown for a condition."""
+    label = condition.upper()
+    effect_col = f"motif_cd_{condition}"
+    type_col = f"type_{condition}"
+
+    r_all, p_all = stats.pearsonr(df[effect_col], df["log_odds"])
+    no_tp = df[~df["name"].isin(["TP53", "TP63", "TP73"])]
+    r_no_tp, p_no_tp = stats.pearsonr(no_tp[effect_col], no_tp["log_odds"])
+
+    print(
+        f"[3_compare_motif_occurrence_and_effect] {label} (n={len(df)}): "
+        f"Pearson r={r_all:.3f} (p={p_all:.2e}) | "
+        f"excl. TP53/63/73 (n={len(no_tp)}): r={r_no_tp:.3f} (p={p_no_tp:.2e})"
+    )
+    for cls in ("Activator", "Repressor", "Neutral"):
+        sub = df[df[type_col] == cls]
+        n_enr = int((sub["color"] == "red").sum())
+        n_dep = int((sub["color"] == "blue").sum())
+        n_ns = int((sub["color"] == "grey").sum())
+        print(
+            f"    {cls:9s} ({len(sub):3d}): {n_enr:3d} enriched, {n_ns:3d} ns, {n_dep:3d} depleted"
+        )
+
+
 def main():
     args = parse_args()
     np.random.seed(42)
@@ -304,18 +330,8 @@ def main():
         annotate=False,
     )
 
-    print(
-        f"[3_compare_motif_occurrence_and_effect] 2iL: "
-        f"{(starr_seq_2il_combined_df['type_2il'] == 'Activator').sum()} activators, "
-        f"{(starr_seq_2il_combined_df['type_2il'] == 'Repressor').sum()} repressors, "
-        f"{(starr_seq_2il_combined_df['type_2il'] == 'Neutral').sum()} neutral"
-    )
-    print(
-        f"[3_compare_motif_occurrence_and_effect] SL: "
-        f"{(starr_seq_sl_combined_df['type_sl'] == 'Activator').sum()} activators, "
-        f"{(starr_seq_sl_combined_df['type_sl'] == 'Repressor').sum()} repressors, "
-        f"{(starr_seq_sl_combined_df['type_sl'] == 'Neutral').sum()} neutral"
-    )
+    print_condition_summary(starr_seq_2il_combined_df, "2il")
+    print_condition_summary(starr_seq_sl_combined_df, "sl")
 
 
 if __name__ == "__main__":

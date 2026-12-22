@@ -15,21 +15,20 @@ import pandas as pd
 
 
 # Map table number -> (TOC description, path to input TSV/CSV/BED file)
-# Fill in the file paths below. Leave a path as "" (or None) to skip that sheet for now.
 SUPPLEMENTARY_TABLES = {
     1: ("STARR-seq 2iL Peaks", "../input/2il/peaks/starr.seq.mesc.2il.mm10_peaks.narrowPeak"),
     2: ("STARR-seq SL Peaks", "../input/sl/peaks/starr.seq.mesc.sl.mm10_peaks.narrowPeak"),
     3: ("Global Importance Analysis", "../3_investigate_motifs/GIA/output/motif_effect_size.tsv"),
     4: ("Motif Occurrence", "../3_investigate_motifs/motif_occurrence/output/motif_occurrence/peaks_2il_motif_occurrence.tsv"),
-    5: ("Distance Profiles", "../4_investigate_motif_interactions/new_code/output/data/motif_interaction_summary_table_3_types.tsv"),
-    6: ("Distance Classes", ""),
-    7: ("Enhancer Perturbation", "../5_investigate_motif_heterogeneity/output/perturbations/fold_changes_2il_sub_ma_cam_g1_e1.cdt"),
-    8: ("Luciferase Assay", "../5_investigate_motif_heterogeneity/output/luciferase/luciferase_ttest_results.tsv"),
-    9: ("Enhancer Clusters ChIP-seq Overlap", "../5_investigate_motif_heterogeneity/output/cluster_enrichment/all_clusters_tf_enrichment.tsv"),
-    10: ("Enhancer ChIP-seq Overlap", "../5_investigate_motif_heterogeneity/output/overlap_with_chipseq/starr_chipseq_overlap_table_e1.cdt"),
-    11: ("Phylogenetic Average Motif Score", "../5_investigate_motif_heterogeneity/output/pams/pams_results_sorted_cam.nrm"),
+    5: ("Distance Profiles", "../4_investigate_motif_interactions/output/data/motif_per_residue_normalized.tsv"),
+    6: ("Distance Classes", "../4_investigate_motif_interactions/output/data/motif_interaction_summary_table_3_types.tsv"),
+    7: ("Motif Orientation Class Summary", "../4_investigate_motif_interactions/output/data/orientation_summary/orientation_class_summary.tsv"),
+    8: ("Enhancer Perturbation", "../5_investigate_motif_heterogeneity/output/perturbations/fold_changes_2il_sub_ma_cam_g1_e1.cdt"),
+    9: ("Luciferase Assay", "../5_investigate_motif_heterogeneity/output/luciferase/luciferase_ttest_results.tsv"),
+    10: ("Enhancer Clusters ChIP-seq Overlap", "../5_investigate_motif_heterogeneity/output/cluster_enrichment/all_clusters_tf_enrichment.tsv"),
+    11: ("Enhancer ChIP-seq Overlap", "../5_investigate_motif_heterogeneity/output/overlap_with_chipseq/starr_chipseq_overlap_table_e1.cdt"),
+    12: ("Phylogenetic Average Motif Score", "../5_investigate_motif_heterogeneity/output/pams/pams_results_sorted.tsv"),
 }
-
 
 def load_table(file_path):
     """Load a CSV or tab-delimited (TSV/BED/narrowPeak/NRM) file into a DataFrame."""

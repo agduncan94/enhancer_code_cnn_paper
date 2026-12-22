@@ -464,7 +464,6 @@ def main():
     output_file = os.path.join(args.output_folder, "motif_effect_size.tsv")
 
     if not os.path.exists(output_file):
-        exit()
         os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
         from keras.models import model_from_json
 

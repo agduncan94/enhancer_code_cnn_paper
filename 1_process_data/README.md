@@ -13,7 +13,7 @@ Prepares 700 bp sequences (STARR-seq peaks, flanking regions, random genomic reg
 ## Usage
 ```bash
 cd 1_process_data
-bash process_data.sh output/
+bash process_data.sh
 ```
 
 ## Outputs

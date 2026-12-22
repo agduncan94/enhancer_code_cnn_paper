@@ -33,7 +33,7 @@ cd ../tf_modisco
 bash run_tf_modisco_analysis.sh
 
 # Optional: plot TF-MoDISco results (uses hardcoded values in 3_plot_tf_modisco_results.py)
-python 3_plot_tf_modisco_results.py \
+python scripts/3_plot_tf_modisco_results.py \
   --h5 ./output/2iL_modisco_results/modisco_results_2iL_seqlets_50000.h5 \
   --jaspar-meme ../../input/common/motifs/JASPAR2022_CORE_vertebrates_non-redundant_pfms_meme.txt \
   --output-folder ./output/figures
@@ -46,4 +46,4 @@ python 3_plot_tf_modisco_results.py \
 - `tf_modisco/output/`: `{2iL,SL}_modisco_results/{2iL,SL}_{onehot,shap_scores}.npz`, `.h5` results, HTML reports, MEME PFMs, and curated summary table figure
 
 ## Notes
-- `GIA` and `tf_modisco` are seeded (`--seed 42`), and `bedtools shuffle` uses `-seed 1234`.
+- `GIA` and `tf_modisco` are seeded (`--seed 42`), and dinucleotide shuffling (`0_dinucleotide_shuffle.py`) uses `--seed 1234`.

@@ -6,7 +6,7 @@ Dissects motif heterogeneity across 2iL STARR-seq enhancers using in silico moti
 ## Inputs
 - Trained model weights: `../2_train_models/output/deepstarr_rep5/Model_deepstarr_rep5.{json,h5}`
 - Important motifs TSV: `../3_investigate_motifs/GIA/output/important_motifs_2il.tsv`
-- 2iL peaks `.fa`/`.narrowPeak`, homolog FASTAs (`../input/2il/peaks/homologs_filtered/`), and JASPAR 2022 PFMs
+- 2iL peaks `.fa`/`.narrowPeak`, homolog FASTAs (`../input/2il/peaks/homologs/`), and JASPAR 2022 PFMs
 - Bundled data in `data/`: TF ChIP-seq `.bed` files (`data/chip_data/`) and `data/luciferase_data.tsv`
 
 ## Usage
@@ -20,28 +20,28 @@ bash run_analysis.sh
 - **Cluster ChIP-seq TF enrichment** (folder of cluster ID files vs. folder of TF BED files, select clusters using Java Treeview from perturbation heatmap):
   ```bash
   python scripts/3_cluster_enrichment_of_tfs.py \
-    ./output_ag_rc_full_val/clusters/ \
+    ./output/clusters/ \
     ../input/2il/peaks/starr.seq.mesc.2il.mm10_peaks.narrowPeak \
     data/chip_data/ \
-    ./output_ag_rc_full_val/cluster_enrichment/
+    ./output/cluster_enrichment/
   ```
 - **Per-peak SHAP contribution logos** (uses precomputed SHAP `.npz` files from `3_investigate_motifs/tf_modisco/`):
   ```bash
   # TP53 enhancer
   python scripts/6_visualize_enhancer.py \
-    ../3_investigate_motifs/tf_modisco/output_ag_rc_full_val/2iL_modisco_results/ \
+    ../3_investigate_motifs/tf_modisco/output/2iL_modisco_results/ \
     starr.seq.mesc.2il.mm10_peak_1466 \
     --fasta ../input/2il/peaks/starr.seq.mesc.2il.mm10_peaks.fa \
-    --out-dir ./output_ag_rc_full_val/shap_figures/ \
+    --out-dir ./output/shap_figures/ \
     --highlight 385:402:Tp53 \
     --range 382:405
 
   # Pou5f1::Sox2 enhancer
   python scripts/6_visualize_enhancer.py \
-    ../3_investigate_motifs/tf_modisco/output_ag_rc_full_val/2iL_modisco_results/ \
+    ../3_investigate_motifs/tf_modisco/output/2iL_modisco_results/ \
     starr.seq.mesc.2il.mm10_peak_998 \
     --fasta ../input/2il/peaks/starr.seq.mesc.2il.mm10_peaks.fa \
-    --out-dir ./output_ag_rc_full_val/shap_figures/ \
+    --out-dir ./output/shap_figures/ \
     --highlight 208:220:KLF4 \
     --highlight 290:306:Pou5f1::Sox2 \
     --highlight 318:329:Sox2 \
@@ -50,10 +50,10 @@ bash run_analysis.sh
 
   # YY1 enhancer
   python scripts/6_visualize_enhancer.py \
-    ../3_investigate_motifs/tf_modisco/output_ag_rc_full_val/2iL_modisco_results/ \
+    ../3_investigate_motifs/tf_modisco/output/2iL_modisco_results/ \
     starr.seq.mesc.2il.mm10_peak_8631 \
     --fasta ../input/2il/peaks/starr.seq.mesc.2il.mm10_peaks.fa \
-    --out-dir ./output_ag_rc_full_val/shap_figures/ \
+    --out-dir ./output/shap_figures/ \
     --highlight 300:307:Unknown \
     --highlight 308:318:Yy1 \
     --range 298:320

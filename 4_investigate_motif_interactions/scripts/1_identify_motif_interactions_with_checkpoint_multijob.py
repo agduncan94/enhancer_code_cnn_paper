@@ -473,57 +473,68 @@ def plot_summary_barplots(summary_df):
         .reindex(category_order, fill_value=0)
     )
 
-    fig, ax = plt.subplots(figsize=(6, 4.5))
-    sns.barplot(
-        x=interaction_counts.index,
-        y=interaction_counts.values,
-        hue=interaction_counts.index,
-        palette=type_palette,
-        edgecolor="none",
-        legend=False,
-        ax=ax,
-    )
-    ax.set_title("TF Pair Cooperativity Types")
-    ax.set_xlabel("Cooperativity Type")
-    ax.set_ylabel("Count")
-    ax.set_xticks(range(len(category_order)))
-    ax.set_xticklabels(display_labels)
-    fig.savefig(
-        image_path + "interaction_type_counts_3_types.svg",
-        dpi=300,
-        format="svg",
-        bbox_inches="tight",
-    )
-    plt.close(fig)
+    pub_rc = {
+        "font.size": 16,
+        "axes.titlesize": 18,
+        "axes.labelsize": 16,
+        "xtick.labelsize": 14,
+        "ytick.labelsize": 14,
+        "legend.fontsize": 14,
+        "legend.title_fontsize": 14,
+    }
+    with plt.rc_context(pub_rc):
+        fig, ax = plt.subplots(figsize=(6.5, 5.0))
+        sns.barplot(
+            x=interaction_counts.index,
+            y=interaction_counts.values,
+            hue=interaction_counts.index,
+            palette=type_palette,
+            edgecolor="none",
+            legend=False,
+            ax=ax,
+        )
+        total_interactions = interaction_counts.sum()
+        ax.set_title("TF Pair Interaction Types (n={:,})".format(total_interactions))
+        ax.set_xlabel("Interaction Type")
+        ax.set_ylabel("Count")
+        ax.set_xticks(range(len(category_order)))
+        ax.set_xticklabels(display_labels)
+        fig.savefig(
+            image_path + "interaction_type_counts_3_types.svg",
+            dpi=300,
+            format="svg",
+            bbox_inches="tight",
+        )
+        plt.close(fig)
 
-    interaction_directionality_counts = (
-        summary_df.groupby(["Interaction_Type", "Directionality"])
-        .size()
-        .unstack(fill_value=0)
-        .reindex(category_order, fill_value=0)
-    )
-    interaction_directionality_proportions = interaction_directionality_counts.div(
-        interaction_directionality_counts.sum(axis=1), axis=0
-    )
+        interaction_directionality_counts = (
+            summary_df.groupby(["Interaction_Type", "Directionality"])
+            .size()
+            .unstack(fill_value=0)
+            .reindex(category_order, fill_value=0)
+        )
+        interaction_directionality_proportions = interaction_directionality_counts.div(
+            interaction_directionality_counts.sum(axis=1), axis=0
+        )
 
-    fig, ax = plt.subplots(figsize=(6, 4.5))
-    interaction_directionality_proportions.plot(
-        kind="bar",
-        stacked=False,
-        color=["lightcoral", "lightblue", "lightgreen"],
-        ax=ax,
-    )
-    ax.set_xlabel("Cooperativity Type")
-    ax.set_ylabel("Proportion")
-    ax.set_xticklabels(display_labels, rotation=0)
-    ax.legend(title="Directionality")
-    fig.savefig(
-        image_path + "interaction_type_directionality_proportions_3_types.svg",
-        dpi=300,
-        format="svg",
-        bbox_inches="tight",
-    )
-    plt.close(fig)
+        fig, ax = plt.subplots(figsize=(6.5, 5.0))
+        interaction_directionality_proportions.plot(
+            kind="bar",
+            stacked=False,
+            color=["lightcoral", "lightblue", "lightgreen"],
+            ax=ax,
+        )
+        ax.set_xlabel("Cooperativity Type")
+        ax.set_ylabel("Proportion")
+        ax.set_xticklabels(display_labels, rotation=0)
+        ax.legend(title="Directionality")
+        fig.savefig(
+            image_path + "interaction_type_directionality_proportions_3_types.svg",
+            dpi=300,
+            format="svg",
+            bbox_inches="tight",
+        )
+        plt.close(fig)
 
 
 def generate_all_plots(merged_df, merged_ctrl_df, summary_df, plot_per_pair=True):

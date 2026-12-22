@@ -4,8 +4,8 @@
 
 GENOME_FILE="../../input/common/mm10"
 MOTIF_DB_FILE="../../input/common/motifs/JASPAR2022_CORE_vertebrates_non-redundant_pfms_jaspar.txt"
-MOTIF_EFFECT_FILE="../GIA/output_ag_rc_full_val/motif_effect_size.tsv"
-OUTPUT_FOLDER="./output_ag_rc_full_val/"
+MOTIF_EFFECT_FILE="../GIA/output/motif_effect_size.tsv"
+OUTPUT_FOLDER="./output/"
 
 start_time=$(date +%s)
 echo "==========================================================================="

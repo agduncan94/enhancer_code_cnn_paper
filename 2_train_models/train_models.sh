@@ -2,8 +2,8 @@
 
 # Trains DeepSTARR models on mESC STARR-seq data and plots the correlation between replicates
 
-INPUT_FOLDER="../1_process_data/output_ag_rc_full_val/final_output/"
-OUTPUT_FOLDER="./output_ag_rc_full_val/"
+INPUT_FOLDER="../1_process_data/output/final_output/"
+OUTPUT_FOLDER="./output/"
 SEQUENCE_LENGTH=700
 
 start_time=$(date +%s)

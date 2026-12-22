@@ -71,6 +71,12 @@ def parse_args():
         default=3,
         help="Maximum distance bins >= sharp_frac * |peak| for a Sharp call (default: 3).",
     )
+    parser.add_argument(
+        "--min-abs-peak",
+        type=float,
+        default=0.15,
+        help="Minimum |log2(real/control)| peak magnitude for a Sharp call (default: 0.15).",
+    )
     return parser.parse_args()
 
 
@@ -127,10 +133,15 @@ def main():
         merged["is_sharp"] = merged["motif_pair"].isin(sharp_ids)
         mode_str = f"manual list ({args.sharp_list}, {len(sharp_ids)} IDs)"
     else:
-        merged["is_sharp"] = (merged["Interaction_Type"] == "Distance-Dependent") & (
-            merged["n_bins_above_half_max"] <= args.max_sharp_bins
+        merged["is_sharp"] = (
+            (merged["Interaction_Type"] == "Distance-Dependent")
+            & (merged["n_bins_above_half_max"] <= args.max_sharp_bins)
+            & (merged["signed_abs_max_coop"].abs() >= args.min_abs_peak)
         )
-        mode_str = f"automatic (<= {args.max_sharp_bins} bins >= {args.sharp_frac:.2f} * |peak|)"
+        mode_str = (
+            f"automatic (<= {args.max_sharp_bins} bins >= {args.sharp_frac:.2f} * |peak|, "
+            f"|peak| >= {args.min_abs_peak:.2f})"
+        )
 
     merged["is_sharp_pos"] = merged["is_sharp"] & (merged["Directionality"] == "Positive")
     merged["is_sharp_neg"] = merged["is_sharp"] & (merged["Directionality"] == "Negative")
@@ -147,6 +158,13 @@ def main():
     ]
     per_ori_out = os.path.join(args.output_folder, "per_orientation_sharp_calls.tsv")
     merged[per_ori_cols].to_csv(per_ori_out, sep="\t", index=False)
+
+    # Save Distance-Dependent-only normalized matrix formatted for Cluster 3.0 / Java Treeview
+    # (values are raw real/control ratios, so pass `-l` to Cluster 3.0 to log2-transform symmetrically)
+    dd_rows = merged[merged["Interaction_Type"] == "Distance-Dependent"][["motif_pair"] + dist_cols]
+    dd_out = os.path.join(os.path.dirname(os.path.abspath(args.norm_tsv)), "motif_per_residue_normalized_dd.tsv")
+    dd_rows.to_csv(dd_out, sep="\t", index=False)
+    print(f"[2_summarize_orientation_classes] Saved {len(dd_rows):,} Distance-Dependent profiles to {dd_out}")
 
     # Per-pair A_D_I class encoding (Additive, Distance-Dependent, Distance-Independent)
     type_counts = (

@@ -3,7 +3,7 @@
 TF_BED_FOLDER="../../input/common/tfs/pluripotent_tfs/"
 PEAKS_2IL="../../input/2il/peaks/starr.seq.mesc.2il.mm10_peaks.narrowPeak"
 PEAKS_SL="../../input/sl/peaks/starr.seq.mesc.sl.mm10_peaks.narrowPeak"
-OUTPUT_FOLDER="./output_ag/"
+OUTPUT_FOLDER="./output/"
 
 start_time=$(date +%s)
 echo "==========================================================================="

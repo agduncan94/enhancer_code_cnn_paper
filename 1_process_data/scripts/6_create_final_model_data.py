@@ -4,6 +4,7 @@ import os
 from Bio import SeqIO
 import pandas as pd
 
+"""Create final model data by attaching DNA sequences from FASTA files to Train/Validation/Test activity tables."""
 
 def parse_args():
     """Parse command-line arguments."""
