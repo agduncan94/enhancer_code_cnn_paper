@@ -442,6 +442,8 @@ def plot_combined_cooperativity(pair_df, pair_ctrl_df):
                 ax.plot(x_values, log2_curves[ori], linewidth=1.3, label=f"{ori[0]}-{ori[1]}")
 
         ax.set_xlabel("Distance (bp)")
+        ax.set_xlim(-2, 150)
+        ax.set_xticks(range(0, 151, 25))
         ax.axhline(y=0, color="grey", linestyle="--", linewidth=1.0)
         ax.set_ylabel("Predicted Cooperativity \n(Log2 real/control)")
         ax.set_title(f"{motif_a_name} and {motif_b_name}")

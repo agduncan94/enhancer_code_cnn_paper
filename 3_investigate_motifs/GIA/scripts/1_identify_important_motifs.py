@@ -220,7 +220,7 @@ def plot_volcano_plot(
     png_file,
     svg_file,
     labels=None,
-    left_xlim=(-0.65, 2.65),
+    left_xlim=(-0.65, 3.2),
     right_xlim=(5.4, 8.6),
 ):
     """Plots a square broken-x-axis volcano plot with ringed highlight markers and class-colored labels."""

@@ -18,16 +18,18 @@ import pandas as pd
 SUPPLEMENTARY_TABLES = {
     1: ("STARR-seq 2iL Peaks", "../input/2il/peaks/starr.seq.mesc.2il.mm10_peaks.narrowPeak"),
     2: ("STARR-seq SL Peaks", "../input/sl/peaks/starr.seq.mesc.sl.mm10_peaks.narrowPeak"),
-    3: ("Global Importance Analysis", "../3_investigate_motifs/GIA/output/motif_effect_size.tsv"),
-    4: ("Motif Occurrence", "../3_investigate_motifs/motif_occurrence/output/motif_occurrence/peaks_2il_motif_occurrence.tsv"),
-    5: ("Distance Profiles", "../4_investigate_motif_interactions/output/data/motif_per_residue_normalized.tsv"),
-    6: ("Distance Classes", "../4_investigate_motif_interactions/output/data/motif_interaction_summary_table_3_types.tsv"),
-    7: ("Motif Orientation Class Summary", "../4_investigate_motif_interactions/output/data/orientation_summary/orientation_class_summary.tsv"),
-    8: ("Enhancer Perturbation", "../5_investigate_motif_heterogeneity/output/perturbations/fold_changes_2il_sub_ma_cam_g1_e1.cdt"),
-    9: ("Luciferase Assay", "../5_investigate_motif_heterogeneity/output/luciferase/luciferase_ttest_results.tsv"),
-    10: ("Enhancer Clusters ChIP-seq Overlap", "../5_investigate_motif_heterogeneity/output/cluster_enrichment/all_clusters_tf_enrichment.tsv"),
-    11: ("Enhancer ChIP-seq Overlap", "../5_investigate_motif_heterogeneity/output/overlap_with_chipseq/starr_chipseq_overlap_table_e1.cdt"),
-    12: ("Phylogenetic Average Motif Score", "../5_investigate_motif_heterogeneity/output/pams/pams_results_sorted.tsv"),
+    3: ("Model Performance Metrics", "../2_train_models/output/model_correlation.tsv"),
+    4: ("Global Importance Analysis", "../3_investigate_motifs/GIA/output/motif_effect_size.tsv"),
+    5: ("Motif Occurrence", "../3_investigate_motifs/motif_occurrence/output/motif_occurrence/peaks_2il_motif_occurrence.tsv"),
+    6: ("TF-MoDISco Results", "../3_investigate_motifs/tf_modisco/output/2iL_modisco_results/2il_modisco_patterns.tsv"),
+    7: ("Distance Profiles", "../4_investigate_motif_interactions/output/data/motif_per_residue_normalized.tsv"),
+    8: ("Distance Classes", "../4_investigate_motif_interactions/output/data/motif_interaction_summary_table_3_types.tsv"),
+    9: ("Motif Orientation Class Summary", "../4_investigate_motif_interactions/output/data/orientation_summary/orientation_class_summary.tsv"),
+    10: ("Enhancer Perturbation", "../5_investigate_motif_heterogeneity/output/perturbations/fold_changes_2il_sub_ma_cam_g1_e1.cdt"),
+    11: ("Luciferase Assay", "../5_investigate_motif_heterogeneity/output/luciferase/luciferase_ttest_results.tsv"),
+    12: ("Enhancer Clusters ChIP-seq Overlap", "../5_investigate_motif_heterogeneity/output/cluster_enrichment/all_clusters_tf_enrichment.tsv"),
+    13: ("Enhancer ChIP-seq Overlap", "../5_investigate_motif_heterogeneity/output/overlap_with_chipseq/starr_chipseq_overlap_table_e1.cdt"),
+    14: ("Phylogenetic Average Motif Score", "../5_investigate_motif_heterogeneity/output/pams/pams_results_sorted.tsv"),
 }
 
 def load_table(file_path):

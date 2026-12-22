@@ -20,11 +20,14 @@ echo "  Seqlets         : ${NUM_SEQLETS}"
 echo "  Output folder   : ${OUTPUT_FOLDER}"
 echo "==========================================================================="
 
-echo "[1/2] Calculating SHAP scores for TF-MoDISco..."
+echo "[1/3] Calculating SHAP scores for TF-MoDISco..."
 python scripts/1_calculate_shap_scores_for_tf_modisco.py "$MODEL_PATH" "$OUTPUT_FOLDER" "$PEAK_2IL_PATH" "$PEAK_SL_PATH"
 
-echo "[2/2] Running TF-MoDISco..."
+echo "[2/3] Running TF-MoDISco..."
 bash scripts/2_run_tf_modisco.sh "$OUTPUT_FOLDER" "$NUM_SEQLETS" "$MOTIF_PATH"
+
+echo "[3/3] Converting TF-MoDISco report to TSV..."
+python scripts/4_export_modisco_report_table.py "$OUTPUT_FOLDER"/2iL_modisco_results/report_2iL_seqlets_50000/report.html "$OUTPUT_FOLDER"/2iL_modisco_results/2il_modisco_patterns.tsv
 
 end_time=$(date +%s)
 elapsed_time=$((end_time - start_time))
